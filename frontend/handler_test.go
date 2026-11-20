@@ -78,6 +78,7 @@ func TestHandlerRendersList(t *testing.T) {
 		"prefers-color-scheme",               // the stylesheet is inlined
 		`href="/debug/oida/assets/oida.css"`, // and served from the embedded tree
 		`src="/debug/oida/assets/oida.js"`,
+		`<meta name="robots" content="noindex, nofollow">`,
 		trace.ID,
 		"GET /users/{id}",
 	} {
@@ -472,6 +473,30 @@ func TestHandlerNegotiatesFormats(t *testing.T) {
 	forced := request(t, handler, tracesPath+"?format=text", map[string]string{"Accept": "text/html"})
 	if !strings.HasPrefix(forced.Body.String(), "oida · test") {
 		t.Fatal("the format parameter did not override the Accept header")
+	}
+}
+
+// TestHandlerRefusesIndexing checks that every representation the front end
+// serves carries the header, including the ones that are not HTML.
+func TestHandlerRefusesIndexing(t *testing.T) {
+	_, handler, trace := renderedTracer(t)
+
+	for _, test := range []struct {
+		name   string
+		target string
+		header map[string]string
+	}{
+		{"html", tracesPath, nil},
+		{"json", tracesPath, map[string]string{"Accept": "application/json"}},
+		{"text", tracesPath, map[string]string{"Accept": "text/plain"}},
+		{"detail", oida.DefaultPath + "/trace/" + trace.ID, nil},
+		{"asset", oida.DefaultPath + view.AssetPrefix + "oida.css", nil},
+		{"missing", oida.DefaultPath + "/nope", nil},
+	} {
+		response := request(t, handler, test.target, test.header)
+		if got := response.Header().Get("X-Robots-Tag"); got != "noindex, nofollow" {
+			t.Errorf("%s: X-Robots-Tag is %q", test.name, got)
+		}
 	}
 }
 

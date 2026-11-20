@@ -80,6 +80,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // serveHTTP routes one front end request.
 func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request) error {
+	// The dashboard can be mounted without authentication and exposes what
+	// the process recorded, so no representation of it may be indexed. The
+	// header covers the JSON, plain text, stream and asset responses the
+	// layout's meta tag cannot reach, and the 401 and 404 answers too.
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+
 	if !h.opts.Authorized(r) {
 		http.NotFound(w, r)
 		return nil
