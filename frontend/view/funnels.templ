@@ -1,0 +1,98 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/titpetric/oida/model"
+)
+
+// funnels renders the funnel DAG of the retained traces.
+templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
+	@Layout(page) {
+		<p class="note">
+			{ strconv.FormatUint(funnel.Sessions, 10) } sessions,
+			{ strconv.Itoa(len(funnel.Steps)) } steps,
+			{ strconv.Itoa(len(funnel.Edges)) } transitions over the retained window.
+		</p>
+		if len(funnel.Steps) == 0 {
+			<div class="empty">
+				<p><b>No funnel steps recorded</b></p>
+				<p>
+					Record a step with <code>data-oida-event="article:read"</code> on a link,
+					or <code>&lt;meta name="oida-event" content="article:read"&gt;</code> in the page head.
+				</p>
+			</div>
+		} else {
+			<div class="scroll funnel-graph">
+				<svg viewBox={ funnelViewBox(graph) } width={ funnelNumber(graph.Width) } height={ funnelNumber(graph.Height) } role="img" aria-labelledby="funnel-title">
+					<title id="funnel-title">Funnel transitions</title>
+					for _, edge := range graph.Edges {
+						<path class="funnel-edge" d={ edge.Path } style={ funnelStroke(edge.Stroke) }>
+							<title>{ edge.Edge.From } to { edge.Edge.To }: { strconv.FormatUint(edge.Edge.Count, 10) } transitions, { preciseText(edge.Edge.MedianDuration) } median</title>
+						</path>
+					}
+					for _, box := range graph.Nodes {
+						<g class="funnel-node">
+							<rect x={ funnelNumber(box.X) } y={ funnelNumber(box.Y) } width={ funnelNumber(box.Width) } height={ funnelNumber(box.Height) } rx="2"/>
+							<text class="funnel-name" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 19) }>{ box.Node.Name }</text>
+							<text class="funnel-caption" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 34) }>{ box.Caption }</text>
+							<text class="funnel-place" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 47) }>{ box.Place }</text>
+						</g>
+					}
+				</svg>
+			</div>
+
+			<div class="scroll">
+				<table>
+					<thead>
+						<tr>
+							<th class="flex name">Step</th>
+							<th class="num">Count</th>
+							<th class="num">Sessions</th>
+							<th class="dim c-wide">Host</th>
+							<th class="dim">Route</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, node := range funnel.Steps {
+							<tr>
+								<td class="flex name">{ node.Name }</td>
+								<td class="num">{ strconv.FormatUint(node.Count, 10) }</td>
+								<td class="num">{ strconv.FormatUint(node.Sessions, 10) }</td>
+								<td class="dim c-wide">{ node.Host }</td>
+								<td class="dim">{ node.Route }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			<div class="scroll">
+				<table>
+					<thead>
+						<tr>
+							<th class="flex name">From</th>
+							<th class="flex name">To</th>
+							<th class="num">Count</th>
+							<th class="num">Sessions</th>
+							<th class="num">Average</th>
+							<th class="num">Median</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, edge := range funnel.Edges {
+							<tr>
+								<td class="flex name">{ edge.From }</td>
+								<td class="flex name">{ edge.To }</td>
+								<td class="num">{ strconv.FormatUint(edge.Count, 10) }</td>
+								<td class="num">{ strconv.FormatUint(edge.Sessions, 10) }</td>
+								<td class="num">{ preciseText(edge.AverageDuration) }</td>
+								<td class="num">{ preciseText(edge.MedianDuration) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	}
+}

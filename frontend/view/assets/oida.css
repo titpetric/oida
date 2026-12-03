@@ -2628,3 +2628,44 @@ body:has(.log-peek input[data-peek]:checked) .logs-panel {
 .log-copy br + .log-attr {
   margin-left: 0;
 }
+
+/* The funnel DAG: one column per step in order, edges louder with count. */
+.funnel-graph svg {
+  display: block;
+  max-width: none;
+}
+
+.funnel-edge {
+  fill: none;
+  stroke: var(--line-2);
+  opacity: 0.8;
+}
+
+.funnel-node rect {
+  fill: var(--ink-2);
+  stroke: var(--line-2);
+}
+
+.funnel-name {
+  fill: var(--text);
+  font-family: var(--font);
+  font-size: 0.7rem;
+}
+
+.funnel-caption {
+  fill: var(--text-dim);
+  font-family: var(--font);
+  font-size: 0.6rem;
+}
+
+.funnel-place {
+  fill: var(--signal);
+  font-family: var(--font);
+  font-size: 0.6rem;
+}
+
+div.empty {
+  border: 1px solid var(--line-2);
+  padding: 1rem;
+  margin: 1rem 0;
+}

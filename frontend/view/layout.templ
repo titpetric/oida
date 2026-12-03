@@ -177,6 +177,7 @@ templ pageNav(page Page) {
 			<a href={ templ.SafeURL(page.URL(ViewList)) } class={ templ.KV("active", page.Active(ViewList)) }>Traces</a>
 			<a href={ templ.SafeURL(page.URL(ViewLive)) } class={ templ.KV("active", page.Active(ViewLive)) }>Live</a>
 			<a href={ templ.SafeURL(page.URL(ViewStats)) } class={ templ.KV("active", page.Active(ViewStats)) }>Statistics</a>
+			<a href={ templ.SafeURL(page.FunnelsURL()) } class={ templ.KV("active", page.Active(ViewFunnels)) }>Funnels</a>
 		}
 		<span class="spacer"></span>
 	</nav>
