@@ -12,13 +12,13 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 
 | Status | Package       | Coverage | Cognitive | Lines |
 |--------|---------------|----------|-----------|-------|
-| ✅     | .             | 85.42%   | 83        | 540   |
+| ✅     | .             | 85.09%   | 92        | 567   |
 | ❌     | cmd/oida      | 0.00%    | 32        | 257   |
-| ✅     | frontend      | 88.89%   | 79        | 426   |
-| ❌     | frontend/view | 69.67%   | 4238      | 7110  |
+| ✅     | frontend      | 89.74%   | 81        | 458   |
+| ❌     | frontend/view | 69.19%   | 5006      | 8022  |
 | ✅     | internal      | 87.06%   | 191       | 648   |
 | ✅     | internal/ring | 84.21%   | 18        | 65    |
-| ✅     | model         | 91.04%   | 461       | 2005  |
+| ✅     | model         | 91.58%   | 557       | 2261  |
 | ❌     | storage       | 76.09%   | 75        | 297   |
 | ✅     | tests         | 95.91%   | 7         | 117   |
 
@@ -28,6 +28,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 |--------|---------------|----------------------------|----------|-----------|
 | ✅     | .             | Do                         | 100.00%  | 0         |
 | ✅     |               | Environ                    | 100.00%  | 0         |
+| ✅     |               | Event                      | 100.00%  | 9         |
 | ✅     |               | Inject                     | 100.00%  | 0         |
 | ✅     |               | Mount                      | 100.00%  | 2         |
 | ✅     |               | New                        | 85.71%   | 5         |
@@ -53,7 +54,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Tracer.Record              | 78.57%   | 5         |
 | ✅     |               | Tracer.Reset               | 80.00%   | 2         |
 | ✅     |               | Tracer.ServeHTTP           | 50.00%   | 1         |
-| ✅     |               | Tracer.Snapshot            | 92.31%   | 18        |
+| ✅     |               | Tracer.Snapshot            | 84.62%   | 18        |
 | ✅     |               | Tracer.StartTrace          | 96.15%   | 3         |
 | ✅     |               | Tracer.Subscribe           | 66.67%   | 1         |
 | ✅     |               | Tracer.Trace               | 30.77%   | 4         |
@@ -76,6 +77,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | handler.serveCollect       | 100.00%  | 5         |
 | ✅     |               | handler.serveDetail        | 90.32%   | 4         |
 | ✅     |               | handler.serveEvents        | 89.33%   | 20        |
+| ✅     |               | handler.serveFunnels       | 95.45%   | 2         |
 | ✅     |               | handler.serveHTTP          | 100.00%  | 13        |
 | ✅     |               | handler.serveHosts         | 90.91%   | 1         |
 | ✅     |               | handler.serveList          | 94.12%   | 3         |
@@ -85,14 +87,16 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | handler.serveUnauthorized  | 100.00%  | 3         |
 | ✅     |               | handler.tracer             | 66.67%   | 1         |
 | ✅     |               | handler.writeLiveEvent     | 72.73%   | 2         |
-| ✅     |               | negotiate                  | 80.00%   | 2         |
+| ✅     |               | negotiate                  | 90.00%   | 2         |
 | ✅     |               | newHandler                 | 100.00%  | 0         |
 | ✅     |               | writeJSON                  | 100.00%  | 0         |
 | ✅     |               | writeSSE                   | 80.00%   | 3         |
 | ✅     | frontend/view | Assets                     | 100.00%  | 0         |
 | ✅     |               | Caller                     | 100.00%  | 4         |
 | ✅     |               | Detail                     | 100.00%  | 0         |
-| ✅     |               | Filter                     | 100.00%  | 15        |
+| ✅     |               | Filter                     | 100.00%  | 22        |
+| ✅     |               | Funnels                    | 100.00%  | 0         |
+| ✅     |               | FunnelsText                | 73.33%   | 3         |
 | ✅     |               | Hosts                      | 100.00%  | 0         |
 | ❌     |               | Layout                     | 68.97%   | 122       |
 | ✅     |               | List                       | 100.00%  | 0         |
@@ -111,8 +115,9 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | MemorySeries.limitStyle    | 100.00%  | 0         |
 | ✅     |               | MemorySeries.limitY        | 100.00%  | 0         |
 | ✅     |               | MemorySeries.linePath      | 87.50%   | 2         |
+| ✅     |               | NewFunnelGraph             | 89.80%   | 22        |
 | ✅     |               | NewLivePage                | 94.44%   | 2         |
-| ✅     |               | NewPage                    | 100.00%  | 2         |
+| ✅     |               | NewPage                    | 95.00%   | 3         |
 | ✅     |               | Page.Active                | 100.00%  | 0         |
 | ✅     |               | Page.Age                   | 100.00%  | 0         |
 | ✅     |               | Page.AssetURL              | 100.00%  | 0         |
@@ -122,6 +127,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Page.EventsURL             | 100.00%  | 0         |
 | ✅     |               | Page.Fields                | 100.00%  | 0         |
 | ✅     |               | Page.Filtered              | 100.00%  | 0         |
+| ✅     |               | Page.FunnelsURL            | 100.00%  | 0         |
 | ✅     |               | Page.HostURL               | 100.00%  | 0         |
 | ✅     |               | Page.Hosts                 | 100.00%  | 0         |
 | ✅     |               | Page.JSURL                 | 100.00%  | 0         |
@@ -133,6 +139,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Page.LoginPath             | 100.00%  | 0         |
 | ✅     |               | Page.MemorySeries          | 100.00%  | 8         |
 | ✅     |               | Page.Now                   | 66.67%   | 1         |
+| ✅     |               | Page.RootsField            | 75.00%   | 1         |
 | ✅     |               | Page.RowsField             | 100.00%  | 1         |
 | ✅     |               | Page.Service               | 66.67%   | 1         |
 | ✅     |               | Page.SortClass             | 100.00%  | 2         |
@@ -142,7 +149,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Page.Ticks                 | 66.67%   | 1         |
 | ✅     |               | Page.TraceURL              | 100.00%  | 0         |
 | ✅     |               | Page.TracesPath            | 100.00%  | 0         |
-| ✅     |               | Page.URL                   | 96.15%   | 21        |
+| ✅     |               | Page.URL                   | 90.00%   | 25        |
 | ✅     |               | Page.WaveSpans             | 83.33%   | 3         |
 | ✅     |               | Page.WaveTrace             | 100.00%  | 2         |
 | ✅     |               | Related                    | 90.91%   | 6         |
@@ -170,6 +177,12 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | cssPercent                 | 40.00%   | 1         |
 | ❌     |               | detail                     | 58.77%   | 316       |
 | ✅     |               | durationText               | 100.00%  | 1         |
+| ✅     |               | funnelDepths               | 95.83%   | 15        |
+| ✅     |               | funnelNumber               | 100.00%  | 0         |
+| ✅     |               | funnelPlace                | 66.67%   | 1         |
+| ✅     |               | funnelStroke               | 100.00%  | 0         |
+| ✅     |               | funnelViewBox              | 100.00%  | 0         |
+| ❌     |               | funnels                    | 70.55%   | 594       |
 | ✅     |               | hasSpanDetail              | 100.00%  | 1         |
 | ✅     |               | hostDot                    | 100.00%  | 1         |
 | ✅     |               | hostHealth                 | 100.00%  | 1         |
@@ -180,7 +193,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | keyList                    | 100.00%  | 0         |
 | ✅     |               | kindBackground             | 100.00%  | 0         |
 | ✅     |               | kindStyle                  | 100.00%  | 0         |
-| ❌     |               | list                       | 71.09%   | 147       |
+| ❌     |               | list                       | 64.79%   | 166       |
 | ❌     |               | live                       | 72.73%   | 58        |
 | ❌     |               | liveSection                | 71.48%   | 285       |
 | ✅     |               | logLevelClass              | 75.00%   | 1         |
@@ -194,7 +207,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ❌     |               | pageFooter                 | 67.44%   | 32        |
 | ❌     |               | pageHeader                 | 65.79%   | 24        |
 | ❌     |               | pageMetrics                | 69.77%   | 102       |
-| ❌     |               | pageNav                    | 71.50%   | 180       |
+| ❌     |               | pageNav                    | 71.67%   | 213       |
 | ✅     |               | percentText                | 100.00%  | 0         |
 | ✅     |               | plural                     | 66.67%   | 1         |
 | ✅     |               | preciseText                | 100.00%  | 1         |
@@ -228,17 +241,17 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | timeText                   | 66.67%   | 1         |
 | ❌     |               | timelineFoot               | 67.44%   | 35        |
 | ❌     |               | timelineLegend             | 65.67%   | 58        |
-| ❌     |               | traceChain                 | 26.32%   | 227       |
+| ❌     |               | traceChain                 | 23.59%   | 258       |
 | ✅     |               | traceDot                   | 80.00%   | 4         |
 | ❌     |               | traceFacts                 | 66.78%   | 285       |
 | ❌     |               | traceLink                  | 69.77%   | 50        |
 | ❌     |               | traceLogs                  | 54.69%   | 80        |
-| ❌     |               | traceRow                   | 70.00%   | 161       |
+| ❌     |               | traceRow                   | 61.42%   | 195       |
 | ✅     |               | treeGlyph                  | 100.00%  | 1         |
 | ✅     |               | truncate                   | 40.00%   | 2         |
 | ✅     |               | uptimeText                 | 21.43%   | 5         |
 | ❌     |               | waves                      | 64.52%   | 20        |
-| ❌     |               | writeDetailText            | 74.14%   | 24        |
+| ❌     |               | writeDetailText            | 73.33%   | 26        |
 | ✅     |               | writeHeaderText            | 88.89%   | 1         |
 | ✅     |               | writeHostsText             | 100.00%  | 1         |
 | ✅     |               | writeLogsText              | 88.89%   | 8         |
@@ -305,10 +318,12 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Auth.loadUsersFile         | 91.67%   | 8         |
 | ✅     |               | Auth.now                   | 100.00%  | 2         |
 | ✅     |               | Auth.sign                  | 100.00%  | 0         |
+| ✅     |               | BuildFunnel                | 100.00%  | 0         |
 | ✅     |               | CleanTraceState            | 100.00%  | 7         |
 | ✅     |               | Collect                    | 100.00%  | 4         |
 | ✅     |               | Collection.Validate        | 100.00%  | 1         |
 | ✅     |               | Do                         | 100.00%  | 0         |
+| ✅     |               | Funnels                    | 94.12%   | 10        |
 | ✅     |               | IDFromTraceID              | 88.89%   | 5         |
 | ✅     |               | IsBytes                    | 100.00%  | 0         |
 | ✅     |               | Kind.Color                 | 60.00%   | 1         |
@@ -325,6 +340,8 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | Options.WithDefaults       | 100.00%  | 15        |
 | ✅     |               | ParseTraceParent           | 88.89%   | 11        |
 | ✅     |               | ReadMemory                 | 100.00%  | 1         |
+| ✅     |               | SessionFromState           | 100.00%  | 4         |
+| ✅     |               | SessionTraceID             | 100.00%  | 1         |
 | ✅     |               | Span.Context               | 66.67%   | 1         |
 | ✅     |               | Span.Elapsed               | 100.00%  | 2         |
 | ✅     |               | Span.End                   | 100.00%  | 3         |
@@ -358,7 +375,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | State.Label                | 60.00%   | 1         |
 | ✅     |               | StateDurations             | 100.00%  | 6         |
 | ✅     |               | States                     | 100.00%  | 0         |
-| ✅     |               | Statistics                 | 90.91%   | 17        |
+| ✅     |               | Statistics                 | 93.18%   | 17        |
 | ✅     |               | Trace.Attribute            | 100.00%  | 1         |
 | ✅     |               | Trace.Clone                | 100.00%  | 0         |
 | ✅     |               | Trace.CloneInto            | 96.10%   | 20        |
@@ -411,13 +428,16 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | TraceOptions.now           | 100.00%  | 1         |
 | ✅     |               | TraceParentOf              | 100.00%  | 0         |
 | ✅     |               | Transaction.Trace          | 100.00%  | 4         |
-| ❌     |               | Transaction.Validate       | 80.00%   | 12        |
+| ✅     |               | Transaction.Validate       | 86.67%   | 12        |
 | ✅     |               | Transaction.depth          | 100.00%  | 1         |
-| ✅     |               | Transaction.spans          | 90.91%   | 4         |
+| ✅     |               | Transaction.session        | 100.00%  | 1         |
+| ✅     |               | Transaction.spans          | 100.00%  | 4         |
 | ✅     |               | ValidID                    | 100.00%  | 9         |
+| ✅     |               | ValidSessionID             | 100.00%  | 0         |
 | ✅     |               | ValidSpanID                | 100.00%  | 1         |
 | ✅     |               | ValidTraceID               | 100.00%  | 1         |
 | ✅     |               | WithTrace                  | 100.00%  | 0         |
+| ✅     |               | buildFunnel                | 94.81%   | 46        |
 | ✅     |               | capped                     | 25.00%   | 4         |
 | ✅     |               | clampFloat                 | 80.00%   | 1         |
 | ✅     |               | clampUint                  | 100.00%  | 1         |
@@ -427,6 +447,9 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | firstKind                  | 100.00%  | 3         |
 | ✅     |               | firstString                | 100.00%  | 3         |
 | ✅     |               | formatLogText              | 81.82%   | 4         |
+| ✅     |               | funnelAttribute            | 100.00%  | 1         |
+| ✅     |               | funnelStepOf               | 90.00%   | 18        |
+| ✅     |               | funnelSteps                | 84.62%   | 7         |
 | ✅     |               | groupKey                   | 100.00%  | 2         |
 | ✅     |               | hexOnly                    | 100.00%  | 6         |
 | ✅     |               | hexValue                   | 66.67%   | 1         |
@@ -435,7 +458,11 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | idString                   | 100.00%  | 7         |
 | ✅     |               | invalidOption              | 100.00%  | 0         |
 | ✅     |               | logAttributes              | 100.00%  | 6         |
+| ✅     |               | medianDuration             | 88.89%   | 2         |
+| ✅     |               | millis                     | 100.00%  | 1         |
 | ✅     |               | milliseconds               | 100.00%  | 1         |
+| ✅     |               | newFunnelEdge              | 100.00%  | 0         |
+| ✅     |               | newFunnelNode              | 100.00%  | 0         |
 | ❌     |               | pauseTotalNs               | 76.92%   | 8         |
 | ✅     |               | peerAddr                   | 100.00%  | 2         |
 | ✅     |               | readMemCounters            | 100.00%  | 0         |
@@ -445,6 +472,7 @@ Low cognitive complexity means there are few conditional branches to cover. Test
 | ✅     |               | spanCtx.Value              | 100.00%  | 1         |
 | ✅     |               | spanFromContext            | 75.00%   | 1         |
 | ✅     |               | stateIndex                 | 66.67%   | 1         |
+| ✅     |               | topKey                     | 100.00%  | 5         |
 | ✅     |               | traceBox.reset             | 100.00%  | 1         |
 | ✅     |               | withTrace                  | 57.14%   | 3         |
 | ❌     | storage       | NewDiskStorage             | 70.59%   | 6         |

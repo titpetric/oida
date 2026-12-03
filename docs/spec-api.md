@@ -88,6 +88,7 @@ func StartSpan(ctx context.Context, name string, kind ...Kind) *Span
 func StartAuto(ctx context.Context, symbol any, kind ...Kind) (context.Context, *Span)
 func StartRequest(r *http.Request, name string, kind ...Kind) (*http.Request, *Span)
 func Do(ctx context.Context, name string, fn func(context.Context) error, kind ...Kind) error
+func Event(ctx context.Context, name string, from ...string) *Span
 func RecordError(ctx context.Context, err error)
 
 func TraceFromContext(ctx context.Context) *Trace
@@ -133,6 +134,12 @@ if err := store.Save(ctx, u); err != nil {
 ```
 
 When the context has no trace, these functions return nil spans, return the request unchanged, and record nothing. Span and trace methods are nil-safe.
+
+`Event` records a funnel step on the trace in `ctx`: a `KindEvent` span named for the step, with `funnel.step` and the optional `funnel.from`. It ends the span. Without a trace or a name it does nothing and returns nil.
+
+```go
+oida.Event(ctx, "user:login", "article:read")
+```
 
 ### Span methods
 
@@ -188,6 +195,19 @@ if err := trace.Err(); errors.Is(err, context.Canceled) {
 `Info` and `Error` record log entries linked to the innermost open span, the one `Current` returns; `Root` returns the first recorded span. With `Options.CaptureLogs` off, `Info` does nothing and `Error` records through `RecordError` instead.
 
 Trace attributes are for what holds for the whole transaction, such as the memory limit it ran under. What holds for one operation belongs on the span that measured it. See [the data model](spec-model.md#attributes) for the keys the front end knows.
+
+## Funnels
+
+```go
+func BuildFunnel(traces []Trace) Funnel
+func Funnels(traces []Trace) []Funnel
+
+type Funnel = model.Funnel
+type FunnelNode = model.FunnelNode
+type FunnelEdge = model.FunnelEdge
+```
+
+`BuildFunnel` returns the aggregate graph of the steps the traces recorded, across every session. `Funnels` returns one graph per session, newest first. The types are the ones the `/funnels` view renders and its JSON answers; see [the data model](spec-model.md#funnel).
 
 ## Background work
 
