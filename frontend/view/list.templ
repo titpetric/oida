@@ -30,25 +30,32 @@ templ list(page Page) {
 				<button type="submit">Filter</button>
 			</span>
 		</form>
+		if page.Session != "" {
+			<p class="note">
+				Showing one session, { shortSession(page.Session) }.
+				<a href={ templ.SafeURL(page.ClearSessionURL()) }>Clear it</a>
+				to see every trace.
+			</p>
+		}
 		<div class="scroll">
 			<table>
 				<thead>
 					<tr>
 						<th class="c-medium">Trace</th>
-						<th class="num">
+						<th class="num" aria-sort={ sortAria(page.Sort == SortAge, page.Ascending) }>
 							@sortLink(page, SortAge, "Age")
 						</th>
 						<th class="name">Name</th>
 						<th>Status</th>
-						<th class="num">
+						<th class="num" aria-sort={ sortAria(page.Sort == SortDuration, page.Ascending) }>
 							@sortLink(page, SortDuration, "Duration")
 						</th>
 						<th class="flex c-medium">Shape</th>
-						<th class="num c-medium">
+						<th class="num c-medium" aria-sort={ sortAria(page.Sort == SortSpans, page.Ascending) }>
 							@sortLink(page, SortSpans, "Spans")
 						</th>
 						<th class="num c-wide">Response</th>
-						<th class="num c-medium">
+						<th class="num c-medium" aria-sort={ sortAria(page.Sort == SortAllocated, page.Ascending) }>
 							@sortLink(page, SortAllocated, "Allocated")
 						</th>
 						<th class="dim c-wide">Remote</th>
@@ -100,7 +107,9 @@ templ traceRow(trace model.Trace, page Page) {
 			@traceLink(trace, page)
 		</td>
 		<td class="num" title={ trace.StartedAt.Format("2006-01-02 15:04:05.000") }>{ page.Age(trace.StartedAt) }</td>
-		<td class="name" title={ trace.Name }>{ trace.Name }</td>
+		<td class="name" title={ trace.Name }>
+			<a href={ templ.SafeURL(page.TraceURL(trace.ID)) }>{ trace.Name }</a>
+		</td>
 		<td>
 			if trace.HTTP != nil && trace.HTTP.Status > 0 {
 				<span class={ statusClass(trace.HTTP.Status) }>{ strconv.Itoa(trace.HTTP.Status) }</span>

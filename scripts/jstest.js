@@ -406,6 +406,17 @@ check("a click inside a link names the link", linkTx.name === "a event=click", l
 check("it records the href", linkTx.attributes.href === "/runs/42", linkTx.attributes.href);
 check("a link click leaves no handoff behind", !inner.storage.has("oida.handoff"));
 
+const product = world({});
+product.fire("window", "load");
+product.tick();
+const card = element("div", { "data-oida-event": "product:open" });
+const buy = element("span", {}, "Buy");
+buy.closest = (selector) => (matches(buy, selector) ? buy : matches(card, selector) ? card : null);
+product.fire("document", "click", { target: buy });
+product.tick();
+const productTx = product.posted[1].transactions[0];
+check("a click inside data-oida-event names the step", productTx.attributes["funnel.step"] === "product:open", JSON.stringify(productTx.attributes));
+
 // ------------------------------------------------------------- the funnel
 const funnel = world({ meta: { "oida-event": "article:read" } });
 funnel.fire("window", "load");

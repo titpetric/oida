@@ -273,7 +273,7 @@
   // actionable walks up to the element a reader would say was acted on, so a
   // click on the span inside a button names the button.
   function actionable(target) {
-    var selector = "a,button,summary,label,input,select,textarea,[role=button],[data-oida]";
+    var selector = "a,button,summary,label,input,select,textarea,[role=button],[data-oida],[data-oida-event]";
     return target && target.closest ? target.closest(selector) || target : target;
   }
 

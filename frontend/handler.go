@@ -129,7 +129,7 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request) error {
 			h.serveDetail(w, r, strings.Trim(id, "/"))
 			return nil
 		}
-		http.NotFound(w, r)
+		h.notFound(w, r)
 	}
 	return nil
 }
@@ -147,6 +147,7 @@ func (h *handler) relative(r *http.Request) string {
 func (h *handler) serveHosts(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewHosts, r)
+	page.Title = "Hosts"
 	page.Refresh = 0
 
 	switch negotiate(r) {
@@ -163,6 +164,7 @@ func (h *handler) serveHosts(w http.ResponseWriter, r *http.Request) {
 func (h *handler) serveList(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewList, r)
+	page.Title = "Traces"
 	snapshot.Log = view.Filter(snapshot.Log, page)
 	view.Sort(snapshot.Log, page.Sort, page.Ascending)
 	if page.Limit > 0 && len(snapshot.Log) > page.Limit {
@@ -185,6 +187,11 @@ func (h *handler) serveList(w http.ResponseWriter, r *http.Request) {
 // serveLive renders the live feed.
 func (h *handler) serveLive(w http.ResponseWriter, r *http.Request) {
 	page := view.NewLivePage(h.opts, h.tracer().Snapshot(), r)
+	page.Title = "Live"
+	// ?stream=off is the static representation: it does not reload either.
+	if r.URL.Query().Get("stream") == "off" {
+		page.Refresh = 0
+	}
 	snapshot := page.Snapshot
 
 	switch negotiate(r) {
@@ -201,7 +208,18 @@ func (h *handler) serveLive(w http.ResponseWriter, r *http.Request) {
 func (h *handler) serveStats(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewStats, r)
+	page.Title = "Statistics"
 	page.Refresh = 0
+	if page.Filtered() {
+		requests := make(map[string]uint64, 1)
+		for _, host := range snapshot.Statistics.Hosts {
+			if host.Host == page.Host {
+				requests[host.Host] = host.Requests
+			}
+		}
+		snapshot.Statistics = model.Statistics(view.Filter(snapshot.Log, page), h.opts.RingBufferSize, h.opts.TopRequests, requests)
+		page.Snapshot = snapshot
+	}
 
 	switch negotiate(r) {
 	case formatJSON:
@@ -216,12 +234,12 @@ func (h *handler) serveStats(w http.ResponseWriter, r *http.Request) {
 // serveDetail renders one trace.
 func (h *handler) serveDetail(w http.ResponseWriter, r *http.Request, id string) {
 	if !model.ValidID(id) {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 	trace, ok := h.tracer().Trace(id)
 	if !ok {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 
@@ -270,7 +288,7 @@ func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, route strin
 // serveEvents streams the live view over server sent events.
 func (h *handler) serveEvents(w http.ResponseWriter, r *http.Request) {
 	if !h.opts.LiveStream {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 

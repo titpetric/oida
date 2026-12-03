@@ -87,8 +87,8 @@ func TestLiveViewStreamOff(t *testing.T) {
 	if strings.Contains(static, "data-events") {
 		t.Error("stream=off still advertises the event stream")
 	}
-	if !strings.Contains(static, `http-equiv="refresh"`) {
-		t.Error("stream=off did not fall back to the meta refresh")
+	if strings.Contains(static, `http-equiv="refresh"`) {
+		t.Error("stream=off still reloads the page")
 	}
 	if !strings.Contains(static, "<h2>Feed</h2>") {
 		t.Error("stream=off changed the rendered content")

@@ -41,16 +41,19 @@ func Event(ctx context.Context, name string, from ...string) *Span {
 
 	ctx, span := trace.StartSpan(ctx, name, KindEvent)
 	span.SetAttribute(AttrFunnelStep, name)
+	predecessor := ""
+	if len(from) > 0 {
+		predecessor = strings.TrimSpace(from[0])
+		if predecessor != "" {
+			span.SetAttribute(AttrFunnelFrom, predecessor)
+		}
+	}
+	// Mirror the step and its predecessor onto the trace only the first time:
+	// a later step in the same trace must not restate the first one's origin.
 	if _, ok := trace.Attribute(AttrFunnelStep); !ok {
 		trace.SetAttribute(AttrFunnelStep, name)
-	}
-	if len(from) > 0 {
-		value := strings.TrimSpace(from[0])
-		if value != "" {
-			span.SetAttribute(AttrFunnelFrom, value)
-			if _, ok := trace.Attribute(AttrFunnelFrom); !ok {
-				trace.SetAttribute(AttrFunnelFrom, value)
-			}
+		if predecessor != "" {
+			trace.SetAttribute(AttrFunnelFrom, predecessor)
 		}
 	}
 	span.End()

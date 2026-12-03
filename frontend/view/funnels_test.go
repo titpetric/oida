@@ -29,6 +29,10 @@ func TestFunnelsURL(t *testing.T) {
 	if got := page.FunnelsURL(); got != "/debug/oida/funnels" {
 		t.Fatalf("FunnelsURL is %q", got)
 	}
+	page.Host = "example.com"
+	if got, want := page.FunnelsURL(), "/debug/oida/funnels?host=example.com"; got != want {
+		t.Fatalf("FunnelsURL is %q, want %q", got, want)
+	}
 }
 
 // TestFunnelNodeBox records one drawn step.
@@ -66,6 +70,39 @@ func TestNewFunnelGraph(t *testing.T) {
 	}
 	if graph.Width <= 0 || graph.Height <= 0 {
 		t.Fatalf("unexpected size: %+v", graph)
+	}
+	for _, box := range graph.Nodes {
+		if strings.Contains(box.Caption, "1 visits") || strings.Contains(box.Caption, "1 sessions") {
+			t.Fatalf("unpluralized caption: %q", box.Caption)
+		}
+	}
+}
+
+// TestFunnelDepthsCycle places a cycle past the reached nodes.
+func TestFunnelDepthsCycle(t *testing.T) {
+	funnel := model.Funnel{
+		Steps: []model.FunnelNode{
+			{Name: "root"},
+			{Name: "a"},
+			{Name: "b"},
+			{Name: "c"},
+		},
+		Edges: []model.FunnelEdge{
+			{From: "root", To: "a"},
+			{From: "a", To: "b"},
+			{From: "b", To: "a"},
+			{From: "a", To: "c"},
+		},
+	}
+
+	depths := funnelDepths(funnel)
+	if depths["root"] != 0 {
+		t.Fatalf("the root sat in column %d", depths["root"])
+	}
+	for _, name := range []string{"a", "b", "c"} {
+		if depths[name] != 1 {
+			t.Fatalf("%s sat in column %d", name, depths[name])
+		}
 	}
 }
 

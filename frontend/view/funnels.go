@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"sort"
 	"strconv"
 
@@ -13,9 +14,33 @@ import (
 // ViewFunnels is the funnel DAG page.
 const ViewFunnels View = "funnels"
 
-// FunnelsURL links the funnel DAG.
+// FunnelsURL links the funnel DAG, narrowed to the active host.
 func (p Page) FunnelsURL() string {
-	return p.Path + "/funnels"
+	path := p.Path + "/funnels"
+	if p.Host == "" {
+		return path
+	}
+	return path + "?" + url.Values{"host": {p.Host}}.Encode()
+}
+
+// currentPage returns the aria-current value of a navigation link.
+func currentPage(active bool) string {
+	if active {
+		return "page"
+	}
+	return ""
+}
+
+// sortAria returns the aria-sort value of a sortable column header.
+func sortAria(active, ascending bool) string {
+	switch {
+	case !active:
+		return "none"
+	case ascending:
+		return "ascending"
+	default:
+		return "descending"
+	}
 }
 
 // FunnelNodeBox is one node of the drawn graph.
@@ -87,7 +112,7 @@ func NewFunnelGraph(funnel model.Funnel) FunnelGraph {
 				Y:       funnelMargin + float64(row)*(funnelNodeHeight+funnelRowGap),
 				Width:   funnelNodeWidth,
 				Height:  funnelNodeHeight,
-				Caption: fmt.Sprintf("%d visits, %d sessions", node.Count, node.Sessions),
+				Caption: plural(int(node.Count), "visit") + ", " + plural(int(node.Sessions), "session"),
 				Place:   funnelPlace(node),
 			}
 			graph.Nodes = append(graph.Nodes, box)
@@ -166,6 +191,22 @@ func funnelDepths(funnel model.Funnel) map[string]int {
 			}
 		}
 	}
+
+	// Nodes the walk never reached sit on or below a cycle. Place them past
+	// every reached node so a repeated step does not flatten the whole graph
+	// back into the first column.
+	if len(seen) > 0 {
+		fallback := 0
+		for name := range seen {
+			fallback = max(fallback, depth[name])
+		}
+		fallback++
+		for _, node := range funnel.Steps {
+			if _, ok := seen[node.Name]; !ok && depth[node.Name] < fallback {
+				depth[node.Name] = fallback
+			}
+		}
+	}
 	return depth
 }
 
@@ -185,7 +226,7 @@ func Funnels(ctx context.Context, w io.Writer, page Page, funnel model.Funnel) e
 // FunnelsText renders the funnel DAG as fixed width plain text.
 func FunnelsText(w io.Writer, page Page, funnel model.Funnel) {
 	writeHeaderText(w, page.Snapshot)
-	fmt.Fprintf(w, "Funnel (%d sessions):\n", funnel.Sessions)
+	fmt.Fprintf(w, "Funnel (%s):\n", plural(int(funnel.Sessions), "session"))
 	if len(funnel.Steps) == 0 {
 		fmt.Fprintln(w, "No funnel steps recorded.")
 		fmt.Fprintln(w, "Record one with data-oida-event on a link, or an oida-event meta tag.")

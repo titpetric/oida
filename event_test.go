@@ -36,6 +36,26 @@ func TestEvent(t *testing.T) {
 	}
 }
 
+// TestEventKeepsFirstStep leaves the trace's step and origin alone once set.
+func TestEventKeepsFirstStep(t *testing.T) {
+	tracer, _ := newTestTracer(t, nil)
+	ctx, trace, err := tracer.StartTrace(context.Background(), "request")
+	if err != nil {
+		t.Fatalf("start trace: %v", err)
+	}
+
+	Event(ctx, "cart:view")
+	Event(ctx, "cart:pay", "cart:items")
+	tracer.Finish(trace)
+
+	if value, ok := trace.Attributes[AttrFunnelStep]; !ok || value != "cart:view" {
+		t.Fatalf("unexpected trace step: %+v", trace.Attributes)
+	}
+	if value, ok := trace.Attributes[AttrFunnelFrom]; ok {
+		t.Fatalf("a later event wrote a predecessor onto the trace: %q", value)
+	}
+}
+
 // TestFunnel records the graph types of the public API.
 func TestFunnel(t *testing.T) {
 	funnel := Funnel{

@@ -176,6 +176,86 @@ func TestBuildFunnelReadsEventSpans(t *testing.T) {
 	}
 }
 
+// TestBuildFunnelLateEventSpan orders a step at the span start, not the
+// request start.
+func TestBuildFunnelLateEventSpan(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	first := Trace{
+		ID:        "t1",
+		TraceID:   "session-a",
+		SessionID: "session-a",
+		StartedAt: start,
+		Spans: Spans{&Span{
+			Kind:       KindEvent,
+			StartedAt:  start.Add(10 * time.Second),
+			Attributes: Attributes{AttrFunnelStep: "article:read"},
+		}},
+	}
+	second := funnelTrace("t2", "session-a", "user:login", "", start.Add(time.Second))
+
+	funnel := BuildFunnel([]Trace{first, second})
+	if len(funnel.Edges) != 1 {
+		t.Fatalf("unexpected edges: %+v", funnel.Edges)
+	}
+	edge := funnel.Edges[0]
+	if edge.From != "user:login" || edge.To != "article:read" {
+		t.Fatalf("the late step was ordered at the request start: %+v", edge)
+	}
+}
+
+// TestBuildFunnelSameMillisecond keeps a zero millisecond transition.
+func TestBuildFunnelSameMillisecond(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	traces := []Trace{
+		funnelTrace("t1", "session-a", "article:read", "", start),
+		funnelTrace("t2", "session-a", "user:login", "", start),
+		funnelTrace("t3", "session-b", "article:read", "", start),
+		funnelTrace("t4", "session-b", "user:login", "", start.Add(time.Second)),
+	}
+
+	funnel := BuildFunnel(traces)
+	if len(funnel.Edges) != 1 {
+		t.Fatalf("unexpected edges: %+v", funnel.Edges)
+	}
+	edge := funnel.Edges[0]
+	if edge.Count != 2 || edge.AverageDuration != 500*time.Millisecond || edge.MedianDuration != 500*time.Millisecond {
+		t.Fatalf("the same millisecond transition was dropped: %+v", edge)
+	}
+}
+
+// TestBuildFunnelExplicitFromUnseen keeps the edge but drops the phantom node.
+func TestBuildFunnelExplicitFromUnseen(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	trace := funnelTrace("t1", "session-a", "user:login", "landing", start)
+
+	funnel := BuildFunnel([]Trace{trace})
+	if len(funnel.Edges) != 1 || funnel.Edges[0].From != "landing" {
+		t.Fatalf("unexpected edges: %+v", funnel.Edges)
+	}
+	if len(funnel.Steps) != 1 || funnel.Steps[0].Name != "user:login" {
+		t.Fatalf("a phantom step appeared: %+v", funnel.Steps)
+	}
+}
+
+// TestBuildFunnelTiesByInputOrder orders two steps recorded at the same
+// moment by the order they arrived in.
+func TestBuildFunnelTiesByInputOrder(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	traces := []Trace{
+		funnelTrace("t1", "session-a", "checkout:start", "", start),
+		funnelTrace("t2", "session-a", "checkout:done", "", start),
+	}
+
+	funnel := BuildFunnel(traces)
+	if len(funnel.Edges) != 1 {
+		t.Fatalf("unexpected edges: %+v", funnel.Edges)
+	}
+	edge := funnel.Edges[0]
+	if edge.From != "checkout:start" || edge.To != "checkout:done" {
+		t.Fatalf("a tie broke by name: %+v", edge)
+	}
+}
+
 // TestBuildFunnelMedian keeps the middle transition time.
 func TestBuildFunnelMedian(t *testing.T) {
 	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)

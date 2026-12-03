@@ -10,40 +10,55 @@ import (
 templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 	@Layout(page) {
 		<p class="note">
-			{ strconv.FormatUint(funnel.Sessions, 10) } sessions,
-			{ strconv.Itoa(len(funnel.Steps)) } steps,
-			{ strconv.Itoa(len(funnel.Edges)) } transitions over the retained window.
+			{ plural(int(funnel.Sessions), "session") },
+			{ plural(len(funnel.Steps), "step") },
+			{ plural(len(funnel.Edges), "transition") } over the retained window.
 		</p>
 		if len(funnel.Steps) == 0 {
 			<div class="empty">
 				<p><b>No funnel steps recorded</b></p>
 				<p>
-					Record a step with <code>data-oida-event="article:read"</code> on a link,
-					or <code>&lt;meta name="oida-event" content="article:read"&gt;</code> in the page head.
+					Record one from the server with <code>oida.Event(ctx, "article:read")</code>,
+					from script with <code>oidaTrace.event("article:read")</code>, or from
+					markup with <code>data-oida-event="article:read"</code> on a link, or an
+					<code>&lt;meta name="oida-event" content="article:read"&gt;</code> tag.
+				</p>
+				<p>
+					Markup and script steps need the browser library. See the
+					<a href="https://github.com/titpetric/oida/blob/main/docs/guide-browser.md">browser guide</a>.
 				</p>
 			</div>
 		} else {
 			<div class="scroll funnel-graph">
 				<svg viewBox={ funnelViewBox(graph) } width={ funnelNumber(graph.Width) } height={ funnelNumber(graph.Height) } role="img" aria-labelledby="funnel-title">
 					<title id="funnel-title">Funnel transitions</title>
+					<defs>
+						<marker id="funnel-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path class="funnel-arrow" d="M0 0 L8 4 L0 8 z"/>
+						</marker>
+					</defs>
 					for _, edge := range graph.Edges {
-						<path class="funnel-edge" d={ edge.Path } style={ funnelStroke(edge.Stroke) }>
+						<path class="funnel-edge" d={ edge.Path } style={ funnelStroke(edge.Stroke) } marker-end="url(#funnel-arrow)">
 							<title>{ edge.Edge.From } to { edge.Edge.To }: { strconv.FormatUint(edge.Edge.Count, 10) } transitions, { preciseText(edge.Edge.MedianDuration) } median</title>
 						</path>
 					}
 					for _, box := range graph.Nodes {
 						<g class="funnel-node">
+							<title>{ box.Node.Name }: { box.Caption }</title>
 							<rect x={ funnelNumber(box.X) } y={ funnelNumber(box.Y) } width={ funnelNumber(box.Width) } height={ funnelNumber(box.Height) } rx="2"/>
-							<text class="funnel-name" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 19) }>{ box.Node.Name }</text>
-							<text class="funnel-caption" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 34) }>{ box.Caption }</text>
-							<text class="funnel-place" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 47) }>{ box.Place }</text>
+							<a href={ templ.SafeURL(page.FunnelStepURL(box.Node.Name)) }>
+								<text class="funnel-name" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 19) }>{ box.Node.Name }</text>
+								<text class="funnel-caption" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 34) }>{ box.Caption }</text>
+								<text class="funnel-place" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 47) }>{ box.Place }</text>
+							</a>
 						</g>
 					}
 				</svg>
 			</div>
 
+			<div class="live-head"><h2>Steps</h2></div>
 			<div class="scroll">
-				<table>
+				<table aria-label="Funnel steps">
 					<thead>
 						<tr>
 							<th class="flex name">Step</th>
@@ -56,7 +71,9 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 					<tbody>
 						for _, node := range funnel.Steps {
 							<tr>
-								<td class="flex name">{ node.Name }</td>
+								<td class="flex name">
+									<a href={ templ.SafeURL(page.FunnelStepURL(node.Name)) }>{ node.Name }</a>
+								</td>
 								<td class="num">{ strconv.FormatUint(node.Count, 10) }</td>
 								<td class="num">{ strconv.FormatUint(node.Sessions, 10) }</td>
 								<td class="dim c-wide">{ node.Host }</td>
@@ -67,8 +84,9 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 				</table>
 			</div>
 
+			<div class="live-head"><h2>Transitions</h2></div>
 			<div class="scroll">
-				<table>
+				<table aria-label="Funnel transitions">
 					<thead>
 						<tr>
 							<th class="flex name">From</th>

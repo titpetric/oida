@@ -233,6 +233,7 @@
     var value = select.querySelector("input[type=hidden]");
     var menu = select.querySelector(".select-menu");
     var options = Array.prototype.slice.call(menu.querySelectorAll("li"));
+    value.disabled = false;
 
     button.addEventListener("click", function (event) {
       event.stopPropagation();

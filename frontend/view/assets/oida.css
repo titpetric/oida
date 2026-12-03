@@ -2641,6 +2641,18 @@ body:has(.log-peek input[data-peek]:checked) .logs-panel {
   opacity: 0.8;
 }
 
+.funnel-arrow {
+  fill: var(--line-2);
+}
+
+.funnel-node a {
+  cursor: pointer;
+}
+
+.funnel-node a .funnel-name {
+  text-decoration: underline;
+}
+
 .funnel-node rect {
   fill: var(--ink-2);
   stroke: var(--line-2);

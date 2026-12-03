@@ -81,6 +81,7 @@ type funnelStep struct {
 	name  string
 	from  string
 	at    time.Time
+	seq   int
 	host  string
 	route string
 }
@@ -101,6 +102,7 @@ func funnelSteps(traces []Trace) map[string][]funnelStep {
 		if session == "" {
 			continue
 		}
+		step.seq = i
 		sessions[session] = append(sessions[session], step)
 	}
 	return sessions
@@ -110,6 +112,7 @@ func funnelSteps(traces []Trace) map[string][]funnelStep {
 func funnelStepOf(trace *Trace) (funnelStep, bool) {
 	name := funnelAttribute(trace.Attributes, AttrFunnelStep)
 	from := funnelAttribute(trace.Attributes, AttrFunnelFrom)
+	at := trace.StartedAt
 	if name == "" {
 		for _, span := range trace.Spans {
 			if span == nil || span.Kind != KindEvent {
@@ -120,6 +123,7 @@ func funnelStepOf(trace *Trace) (funnelStep, bool) {
 				if from == "" {
 					from = funnelAttribute(span.Attributes, AttrFunnelFrom)
 				}
+				at = span.StartedAt
 				break
 			}
 		}
@@ -136,7 +140,7 @@ func funnelStepOf(trace *Trace) (funnelStep, bool) {
 			route = trace.HTTP.URI
 		}
 	}
-	return funnelStep{name: name, from: from, at: trace.StartedAt, host: host, route: route}, true
+	return funnelStep{name: name, from: from, at: at, host: host, route: route}, true
 }
 
 // funnelAttribute returns a trimmed string attribute, empty for other values.
@@ -199,7 +203,7 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 			if !steps[i].at.Equal(steps[j].at) {
 				return steps[i].at.Before(steps[j].at)
 			}
-			return steps[i].name < steps[j].name
+			return steps[i].seq < steps[j].seq
 		})
 		funnel.Sessions++
 
@@ -237,7 +241,7 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 				}
 				edge.count++
 				edge.sessions[session] = struct{}{}
-				if at, ok := last[from]; ok && step.at.After(at) {
+				if at, ok := last[from]; ok && !step.at.Before(at) {
 					edge.durations = append(edge.durations, step.at.Sub(at))
 				}
 			}
@@ -249,6 +253,11 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 
 	funnel.Steps = make([]FunnelNode, 0, len(nodes))
 	for name, node := range nodes {
+		// A predecessor named only by funnel.from has no visit of its own; the
+		// edge still draws, but a zero step in the table reads as a lost one.
+		if node.count == 0 {
+			continue
+		}
 		funnel.Steps = append(funnel.Steps, FunnelNode{
 			Name:     name,
 			Host:     topKey(node.hosts),

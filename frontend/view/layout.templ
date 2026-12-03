@@ -90,14 +90,19 @@ templ hostSwitcher(page Page) {
 	<details class="domain">
 		<summary class={ templ.KV("filtered", page.Filtered()) }>{ page.Domain() }</summary>
 		<div class="domain-menu">
-			<a href={ templ.SafeURL(page.SwitchHostURL("")) } class={ templ.KV("active", !page.Filtered()) }>
+			<a
+				href={ templ.SafeURL(page.NavHostURL("")) }
+				class={ templ.KV("active", !page.Filtered()) }
+				aria-current={ currentPage(!page.Filtered()) }
+			>
 				{ allHosts }
 				<span>{ strconv.FormatUint(page.Snapshot.Total, 10) }</span>
 			</a>
 			for _, host := range page.Hosts() {
 				<a
-					href={ templ.SafeURL(page.SwitchHostURL(host.Host)) }
+					href={ templ.SafeURL(page.NavHostURL(host.Host)) }
 					class={ templ.KV("active", page.Host == host.Host) }
+					aria-current={ currentPage(page.Host == host.Host) }
 				>
 					{ host.Host }
 					<span>{ strconv.FormatUint(host.Requests, 10) }</span>
@@ -167,17 +172,37 @@ templ pageMetrics(page Page) {
 templ pageNav(page Page) {
 	<nav class="tabs">
 		if page.Active(ViewDetail) {
-			<a href={ templ.SafeURL(page.URL(ViewList)) }>← All traces</a>
+			<a href={ templ.SafeURL(page.DetailBackURL()) }>{ page.DetailBackLabel() }</a>
 		} else {
 			if !page.Filtered() {
 				// With a host chosen there is nothing to choose between: the switcher
 				// in the masthead is the way back out.
-				<a href={ templ.SafeURL(page.URL(ViewHosts)) } class={ templ.KV("active", page.Active(ViewHosts)) }>Hosts</a>
+				<a
+					href={ templ.SafeURL(page.URL(ViewHosts)) }
+					class={ templ.KV("active", page.Active(ViewHosts)) }
+					aria-current={ currentPage(page.Active(ViewHosts)) }
+				>Hosts</a>
 			}
-			<a href={ templ.SafeURL(page.URL(ViewList)) } class={ templ.KV("active", page.Active(ViewList)) }>Traces</a>
-			<a href={ templ.SafeURL(page.URL(ViewLive)) } class={ templ.KV("active", page.Active(ViewLive)) }>Live</a>
-			<a href={ templ.SafeURL(page.URL(ViewStats)) } class={ templ.KV("active", page.Active(ViewStats)) }>Statistics</a>
-			<a href={ templ.SafeURL(page.FunnelsURL()) } class={ templ.KV("active", page.Active(ViewFunnels)) }>Funnels</a>
+			<a
+				href={ templ.SafeURL(page.URL(ViewList)) }
+				class={ templ.KV("active", page.Active(ViewList)) }
+				aria-current={ currentPage(page.Active(ViewList)) }
+			>Traces</a>
+			<a
+				href={ templ.SafeURL(page.URL(ViewLive)) }
+				class={ templ.KV("active", page.Active(ViewLive)) }
+				aria-current={ currentPage(page.Active(ViewLive)) }
+			>Live</a>
+			<a
+				href={ templ.SafeURL(page.URL(ViewStats)) }
+				class={ templ.KV("active", page.Active(ViewStats)) }
+				aria-current={ currentPage(page.Active(ViewStats)) }
+			>Statistics</a>
+			<a
+				href={ templ.SafeURL(page.FunnelsURL()) }
+				class={ templ.KV("active", page.Active(ViewFunnels)) }
+				aria-current={ currentPage(page.Active(ViewFunnels)) }
+			>Funnels</a>
 		}
 		<span class="spacer"></span>
 	</nav>
