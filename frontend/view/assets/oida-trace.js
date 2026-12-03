@@ -184,6 +184,14 @@
     if (served) {
       attributes["served"] = served;
     }
+    var step = meta("oida-event");
+    if (step) {
+      attributes["funnel.step"] = step;
+    }
+    var from = meta("oida-from");
+    if (from) {
+      attributes["funnel.from"] = from;
+    }
     var tx = transaction("pageload " + location.pathname, pageSpan, "", attributes);
     if (!nav) {
       tx.duration_ms = round(performance.now());
@@ -246,6 +254,14 @@
         attributes[own[i].name] = own[i].value;
       }
     }
+    var step = element.getAttribute("data-oida-event");
+    if (step) {
+      attributes["funnel.step"] = step;
+    }
+    var from = element.getAttribute("data-oida-from");
+    if (from) {
+      attributes["funnel.from"] = from;
+    }
     return attributes;
   }
 
@@ -295,6 +311,24 @@
     if (hold !== true) {
       flush(false);
     }
+  }
+
+  // event posts a funnel step of the session under the pageload's span.
+  function event(name, from) {
+    name = String(name || "").trim();
+    if (!name) {
+      return null;
+    }
+    renew();
+    settle();
+    var tx = transaction("event " + name, hex(8), pageSpan, { "funnel.step": name });
+    tx.kind = "event";
+    if (from) {
+      tx.attributes["funnel.from"] = String(from).trim();
+    }
+    queue.push(tx);
+    flush(false);
+    return tx;
   }
 
   // current returns the span a call made now belongs to.
@@ -473,6 +507,11 @@
     // action opens a transaction for work the delegated listeners cannot see.
     action: function (event, element) {
       return start(event, element || document.body).tx;
+    },
+
+    // event posts a funnel step in the current session.
+    event: function (name, from) {
+      return event(name, from);
     },
 
     // settle closes the open action, which the idle period does on its own.

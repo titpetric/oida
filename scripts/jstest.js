@@ -406,6 +406,30 @@ check("a click inside a link names the link", linkTx.name === "a event=click", l
 check("it records the href", linkTx.attributes.href === "/runs/42", linkTx.attributes.href);
 check("a link click leaves no handoff behind", !inner.storage.has("oida.handoff"));
 
+// ------------------------------------------------------------- the funnel
+const funnel = world({ meta: { "oida-event": "article:read" } });
+funnel.fire("window", "load");
+funnel.tick();
+const funnelPage = funnel.posted[0].transactions[0];
+check("a pageload meta tag names its funnel step", funnelPage.attributes["funnel.step"] === "article:read", JSON.stringify(funnelPage.attributes));
+
+const login = element("a", { href: "/login", "data-oida-event": "user:login", "data-oida-from": "article:read" }, "Sign in");
+funnel.fire("document", "click", { target: login });
+funnel.advance(10);
+funnel.tick();
+const loginTx = funnel.posted[1].transactions[0];
+check("a click with data-oida-event names the step", loginTx.attributes["funnel.step"] === "user:login", JSON.stringify(loginTx.attributes));
+check("it records the explicit predecessor", loginTx.attributes["funnel.from"] === "article:read", JSON.stringify(loginTx.attributes));
+
+const custom = funnel.sandbox.window.oidaTrace.event("user:login", "article:read");
+funnel.tick();
+const customTx = funnel.posted[2].transactions[0];
+check("oidaTrace.event posts an event transaction", customTx.kind === "event" && customTx.name === "event user:login", JSON.stringify(customTx));
+check("the event names its step and predecessor", customTx.attributes["funnel.step"] === "user:login" && customTx.attributes["funnel.from"] === "article:read", JSON.stringify(customTx.attributes));
+check("the event joins the page's session and trace", customTx.session_id === funnelPage.session_id && customTx.trace_id === funnelPage.trace_id, JSON.stringify(customTx));
+check("the event nests under the pageload", customTx.parent_id === funnelPage.span_id, customTx.parent_id);
+check("the event is returned", custom && custom.kind === "event", JSON.stringify(custom));
+
 // -------------------------------------------------------------- the calls
 const fetching = world({});
 fetching.fire("window", "load");
