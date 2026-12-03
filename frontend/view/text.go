@@ -62,6 +62,10 @@ func writeTraceTableText(w io.Writer, title string, traces []model.Trace) {
 			preciseText(trace.Duration), len(trace.Spans), bytes,
 			signedBytesText(trace.Memory.HeapDelta), bytesText(trace.Memory.AllocatedBytes), remote)
 	}
+	if len(traces) == 0 {
+		fmt.Fprintln(w, "No traces.")
+		fmt.Fprintln(w, "Send a request through the instrumented router.")
+	}
 	fmt.Fprintln(w)
 }
 
@@ -83,6 +87,11 @@ func writeHostsText(w io.Writer, stats model.Stats) {
 			host.Requests, host.Traces, host.Errors, host.Routes, host.Share,
 			preciseText(host.AverageDuration), preciseText(host.MaxDuration), host.Spans, host.Host)
 	}
+	if len(stats.Hosts) == 0 {
+		fmt.Fprintln(w, "No traffic yet.")
+		fmt.Fprintln(w, "Hosts appear here as requests reach the instrumented router.")
+		fmt.Fprintln(w, "Work that does not arrive over HTTP groups under "+model.BackgroundHost+".")
+	}
 	fmt.Fprintln(w)
 }
 
@@ -95,6 +104,10 @@ func writeStatsText(w io.Writer, stats model.Stats) {
 			stat.Share, stat.Count, stat.Errors, preciseText(stat.AverageDuration), preciseText(stat.MaxDuration),
 			bytesText(stat.AverageResponseBytes), bytesText(stat.AverageAllocatedBytes),
 			countText(stat.AverageSpans), stat.Name)
+	}
+	if len(stats.Top) == 0 {
+		fmt.Fprintln(w, "No traces in the window.")
+		fmt.Fprintln(w, "Statistics aggregate the retained traces. Record some first.")
 	}
 	fmt.Fprintln(w)
 }

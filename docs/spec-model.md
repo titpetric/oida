@@ -273,6 +273,7 @@ A funnel is the aggregate graph of the steps the retained traces recorded, group
 
 ```go
 type Funnel struct {
+	Session  string       `json:"session,omitempty"`
 	Sessions uint64       `json:"sessions"`
 	Steps    []FunnelNode `json:"steps"`
 	Edges    []FunnelEdge `json:"edges"`
@@ -296,4 +297,4 @@ type FunnelEdge struct {
 }
 ```
 
-A trace contributes one step: `funnel.step` on the trace, or on its first `KindEvent` span. Adjacent repeats collapse. An edge runs from `funnel.from` when recorded and from the previous step otherwise. Node counts, session counts and transition durations cover the retained window only.
+A trace contributes one step: `funnel.step` on the trace, or on its first `KindEvent` span. Adjacent repeats collapse. An edge runs from `funnel.from` when recorded and from the previous step otherwise. An aggregate graph leaves `Session` empty; a graph from `Funnels` names the session it was built from. Node counts, session counts and transition durations cover the retained window only.

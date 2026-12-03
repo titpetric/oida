@@ -226,10 +226,15 @@ func Funnels(ctx context.Context, w io.Writer, page Page, funnel model.Funnel) e
 // FunnelsText renders the funnel DAG as fixed width plain text.
 func FunnelsText(w io.Writer, page Page, funnel model.Funnel) {
 	writeHeaderText(w, page.Snapshot)
-	fmt.Fprintf(w, "Funnel (%s):\n", plural(int(funnel.Sessions), "session"))
+	fmt.Fprintf(w, "Funnel (%s, %s, %s):\n",
+		plural(int(funnel.Sessions), "session"),
+		plural(len(funnel.Steps), "step"),
+		plural(len(funnel.Edges), "transition"))
 	if len(funnel.Steps) == 0 {
 		fmt.Fprintln(w, "No funnel steps recorded.")
-		fmt.Fprintln(w, "Record one with data-oida-event on a link, or an oida-event meta tag.")
+		fmt.Fprintln(w, "Record one with oida.Event on the server, oidaTrace.event in script,")
+		fmt.Fprintln(w, "data-oida-event on a link, or an oida-event meta tag.")
+		fmt.Fprintln(w, "Markup and script steps need the browser library.")
 		fmt.Fprintln(w)
 		return
 	}

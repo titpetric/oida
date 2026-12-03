@@ -6,5 +6,9 @@ import (
 
 // FunnelStepURL links the traces a funnel step was recorded on.
 func (p Page) FunnelStepURL(name string) string {
-	return p.TracesPath() + "?" + url.Values{"q": {name}}.Encode()
+	query := url.Values{"q": {name}}
+	if p.Host != "" {
+		query.Set("host", p.Host)
+	}
+	return p.TracesPath() + "?" + query.Encode()
 }

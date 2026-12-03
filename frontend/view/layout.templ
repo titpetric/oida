@@ -194,7 +194,7 @@ templ pageNav(page Page) {
 				aria-current={ currentPage(page.Active(ViewLive)) }
 			>Live</a>
 			<a
-				href={ templ.SafeURL(page.URL(ViewStats)) }
+				href={ templ.SafeURL(page.StatsURL()) }
 				class={ templ.KV("active", page.Active(ViewStats)) }
 				aria-current={ currentPage(page.Active(ViewStats)) }
 			>Statistics</a>

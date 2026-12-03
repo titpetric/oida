@@ -156,6 +156,23 @@ func TestBuildFunnelFallsBackToTraceID(t *testing.T) {
 	}
 }
 
+// TestFunnelsNamesSessions reports which session each graph came from.
+func TestFunnelsNamesSessions(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	traces := []Trace{
+		funnelTrace("t1", "session-a", "article:read", "", start),
+		funnelTrace("t2", "session-b", "user:login", "", start.Add(time.Second)),
+	}
+
+	funnels := Funnels(traces)
+	if len(funnels) != 2 {
+		t.Fatalf("recorded %d funnels", len(funnels))
+	}
+	if funnels[0].Session != "session-b" || funnels[1].Session != "session-a" {
+		t.Fatalf("unexpected sessions: %+v", funnels)
+	}
+}
+
 // TestBuildFunnelReadsEventSpans takes the step from an event span.
 func TestBuildFunnelReadsEventSpans(t *testing.T) {
 	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)

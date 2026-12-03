@@ -107,7 +107,7 @@ func TestFunnelsText(t *testing.T) {
 	defer response.Body.Close()
 
 	body := readFunnelBody(t, response)
-	if !strings.Contains(body, "Funnel (1 session)") || !strings.Contains(body, "article:read") {
+	if !strings.Contains(body, "Funnel (1 session, 2 steps, 1 transition)") || !strings.Contains(body, "article:read") {
 		t.Fatalf("unexpected text: %s", body)
 	}
 }

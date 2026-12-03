@@ -16,8 +16,9 @@ const (
 	AttrFunnelFrom = "funnel.from"
 )
 
-// Funnel is the aggregate graph of the steps a window of traces recorded.
+// Funnel is the graph of the steps one window of traces recorded.
 type Funnel struct {
+	Session  string       `json:"session,omitempty"`
 	Sessions uint64       `json:"sessions"`
 	Steps    []FunnelNode `json:"steps"`
 	Edges    []FunnelEdge `json:"edges"`
@@ -71,7 +72,9 @@ func Funnels(traces []Trace) []Funnel {
 
 	out := make([]Funnel, 0, len(keys))
 	for _, key := range keys {
-		out = append(out, buildFunnel(map[string][]funnelStep{key: sessions[key]}))
+		funnel := buildFunnel(map[string][]funnelStep{key: sessions[key]})
+		funnel.Session = key
+		out = append(out, funnel)
 	}
 	return out
 }

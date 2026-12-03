@@ -11,7 +11,7 @@ templ notfound(page Page, requestPath string) {
 			<p>
 				<a href={ templ.SafeURL(page.Path) }>Back to the dashboard</a>
 				or browse <a href={ templ.SafeURL(page.URL(ViewList)) }>traces</a>,
-				<a href={ templ.SafeURL(page.URL(ViewStats)) }>statistics</a>,
+				<a href={ templ.SafeURL(page.StatsURL()) }>statistics</a>,
 				<a href={ templ.SafeURL(page.FunnelsURL()) }>funnels</a>.
 			</p>
 		</div>

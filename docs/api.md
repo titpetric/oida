@@ -6,9 +6,15 @@ import (
 )
 ```
 
-Package `oida` records in-process telemetry: traces and spans held in a ring buffer inside the process, with a server side rendered front end mounted at /debug/oida.
+Package `oida` records in-process telemetry: traces and spans held in a ring
+buffer inside the process, with a server side rendered front end mounted at
+/debug/oida.
 
-Wire it into a service in three calls: configure the tracer, mount it, add the middleware. Recording is opt-in: enable it in code, or leave the field alone and set OIDA_ENABLED=true in the environment. The tracer is an http.Handler serving the debug front end, so it mounts like any other handler and no second import is needed:
+Wire it into a service in three calls: configure the tracer, mount it, add
+the middleware. Recording is opt-in: enable it in code, or leave the field
+alone and set OIDA_ENABLED=true in the environment. The tracer is an
+http.Handler serving the debug front end, so it mounts like any other
+handler and no second import is needed:
 
 ```go
 opts := oida.NewOptions("billing-api")
@@ -30,7 +36,8 @@ r := chi.NewRouter()
 r.Mount("/debug/oida", tracer)
 ```
 
-Mount registers the front end on either router, adding the subtree patterns each one understands:
+Mount registers the front end on either router, adding the subtree patterns
+each one understands:
 
 ```go
 if err := oida.Mount(mux, tracer); err != nil {
@@ -53,11 +60,20 @@ defer span.End()
 span.SetAttribute("limit", limit)
 ```
 
-Every instrumentation call is nil safe, so instrumented code runs unchanged in processes where oida is disabled, where the request was not sampled, or where no trace is in the context.
+Every instrumentation call is nil safe, so instrumented code runs unchanged
+in processes where oida is disabled, where the request was not sampled, or
+where no trace is in the context.
 
-The project is four packages. This one records and serves: the tracer, the middleware and the options. Package model holds the recorded data and the configuration and depends on nothing; the types it defines are aliased here, so instrumenting a service needs this import alone. Package storage holds the retention drivers, which New builds from the environment. Package frontend renders the dashboard, reads the model alone, and is imported here so the tracer can serve it.
+The project is four packages. This one records and serves: the tracer, the
+middleware and the options. Package model holds the recorded data and the
+configuration and depends on nothing; the types it defines are aliased here,
+so instrumenting a service needs this import alone. Package storage holds
+the retention drivers, which New builds from the environment.
+Package frontend renders the dashboard, reads the model alone, and is
+imported here so the tracer can serve it.
 
-Nothing in this package writes to stdout or stderr. Storage and rendering failures are reported through Options.OnError.
+Nothing in this package writes to stdout or stderr. Storage and rendering
+failures are reported through Options.OnError.
 
 ## Types
 
@@ -244,31 +260,31 @@ type TraceContext = model.TraceContext
 // Tracer records traces into a ring buffer and serves the debug front end. The
 // zero value is not usable; construct one with New.
 type Tracer struct {
-	opts    Options
-	sampler Sampler
-	storage Storage
-	events  *internal.Broker
-	started time.Time
-	enabled atomic.Bool
+	opts	Options
+	sampler	Sampler
+	storage	Storage
+	events	*internal.Broker
+	started	time.Time
+	enabled	atomic.Bool
 
 	// handler is the debug front end, built on the first request ServeHTTP
 	// receives so an unmounted tracer never constructs it.
-	handlerOnce sync.Once
-	handler     http.Handler
+	handlerOnce	sync.Once
+	handler		http.Handler
 
-	mu        sync.RWMutex
-	active    map[string]*Trace
-	total     uint64
-	sampled   uint64
-	unsampled uint64
-	failed    uint64
-	samples   uint64
-	allocated uint64
-	stateTime map[State]time.Duration
+	mu		sync.RWMutex
+	active		map[string]*Trace
+	total		uint64
+	sampled		uint64
+	unsampled	uint64
+	failed		uint64
+	samples		uint64
+	allocated	uint64
+	stateTime	map[State]time.Duration
 
 	// requests counts every request seen per host, sampled or not, so the
 	// per-host view reports traffic rather than only what survived sampling.
-	requests map[string]uint64
+	requests	map[string]uint64
 }
 ```
 
@@ -283,23 +299,23 @@ type Tracer struct {
 // rest of the API is: one import is enough to instrument a service.
 type (
 	// Trace is one recorded unit of work.
-	Trace = model.Trace
+	Trace	= model.Trace
 
 	// Span is one timed operation within a trace.
-	Span = model.Span
+	Span	= model.Span
 
 	// Attributes is a set of key/value pairs recorded on a trace or a span.
-	Attributes = model.Attributes
+	Attributes	= model.Attributes
 
 	// Kind classifies the work a span measured.
-	Kind = model.Kind
+	Kind	= model.Kind
 
 	// State is the scoreboard state of an in-flight trace.
-	State = model.State
+	State	= model.State
 
 	// Snapshot is the complete read model of a tracer at one point in time,
 	// which is what the dashboard renders and what Tracer.Snapshot returns.
-	Snapshot = model.Snapshot
+	Snapshot	= model.Snapshot
 )
 ```
 
@@ -314,15 +330,15 @@ type (
 // transaction and its next call below. Both live in the model package so the
 // front end can decode them.
 type (
-	Collection = model.Collection
-	Collected  = model.Collected
-	Receipt    = model.Receipt
+	Collection	= model.Collection
+	Collected	= model.Collected
+	Receipt		= model.Receipt
 
 	// Transaction is one unit of work a client measured and posted.
-	Transaction = model.Transaction
+	Transaction	= model.Transaction
 
 	// TransactionSpan is one operation inside a Transaction.
-	TransactionSpan = model.TransactionSpan
+	TransactionSpan	= model.TransactionSpan
 )
 ```
 
@@ -387,14 +403,14 @@ const SessionTTL = model.SessionTTL
 ```go
 // Span kinds. The set is open: an unrecognized value is valid.
 const (
-	KindInternal = model.KindInternal
-	KindHTTP     = model.KindHTTP
-	KindDatabase = model.KindDatabase
-	KindExternal = model.KindExternal
-	KindTemplate = model.KindTemplate
-	KindCache    = model.KindCache
-	KindQueue    = model.KindQueue
-	KindBrowser  = model.KindBrowser
+	KindInternal	= model.KindInternal
+	KindHTTP	= model.KindHTTP
+	KindDatabase	= model.KindDatabase
+	KindExternal	= model.KindExternal
+	KindTemplate	= model.KindTemplate
+	KindCache	= model.KindCache
+	KindQueue	= model.KindQueue
+	KindBrowser	= model.KindBrowser
 )
 ```
 
@@ -407,8 +423,8 @@ const (
 // Well known attribute keys. The set is open; these are the ones the front end
 // renders as sizes.
 const (
-	AttrMemoryLimit = model.AttrMemoryLimit
-	AttrMemoryUsage = model.AttrMemoryUsage
+	AttrMemoryLimit	= model.AttrMemoryLimit
+	AttrMemoryUsage	= model.AttrMemoryUsage
 )
 ```
 
@@ -420,14 +436,14 @@ const (
 ```go
 // Scoreboard states of a trace in flight.
 const (
-	StateWaiting    = model.StateWaiting
-	StateStarting   = model.StateStarting
-	StateReading    = model.StateReading
-	StateProcessing = model.StateProcessing
-	StateWriting    = model.StateWriting
-	StateKeepalive  = model.StateKeepalive
-	StateClosing    = model.StateClosing
-	StateError      = model.StateError
+	StateWaiting	= model.StateWaiting
+	StateStarting	= model.StateStarting
+	StateReading	= model.StateReading
+	StateProcessing	= model.StateProcessing
+	StateWriting	= model.StateWriting
+	StateKeepalive	= model.StateKeepalive
+	StateClosing	= model.StateClosing
+	StateError	= model.StateError
 )
 ```
 
@@ -439,8 +455,8 @@ const (
 ```go
 // Log levels recorded by Trace.Info and Trace.Error.
 const (
-	LevelInfo  = model.LevelInfo
-	LevelError = model.LevelError
+	LevelInfo	= model.LevelInfo
+	LevelError	= model.LevelError
 )
 ```
 
@@ -453,10 +469,10 @@ const (
 // Attribute keys reserved for funnel steps.
 const (
 	// AttrFunnelStep names the funnel step a trace records.
-	AttrFunnelStep = model.AttrFunnelStep
+	AttrFunnelStep	= model.AttrFunnelStep
 
 	// AttrFunnelFrom names the explicit predecessor of a funnel step.
-	AttrFunnelFrom = model.AttrFunnelFrom
+	AttrFunnelFrom	= model.AttrFunnelFrom
 )
 ```
 
@@ -468,8 +484,8 @@ const (
 ```go
 // The headers W3C Trace Context propagates a trace with.
 const (
-	TraceParentHeader = model.TraceParentHeader
-	TraceStateHeader  = model.TraceStateHeader
+	TraceParentHeader	= model.TraceParentHeader
+	TraceStateHeader	= model.TraceStateHeader
 )
 ```
 
@@ -486,11 +502,11 @@ const (
 var (
 	// ErrInvalidCredentials is returned when a login does not match any
 	// configured user.
-	ErrInvalidCredentials = model.ErrInvalidCredentials
+	ErrInvalidCredentials	= model.ErrInvalidCredentials
 
 	// ErrInvalidToken is returned when a session cookie or bearer token does
 	// not verify against the signing secret, or has expired.
-	ErrInvalidToken = model.ErrInvalidToken
+	ErrInvalidToken	= model.ErrInvalidToken
 )
 ```
 
@@ -506,27 +522,27 @@ var (
 // are the same error values, so errors.Is works with either spelling.
 var (
 	// ErrNilRouter is returned when Mount is called without a router.
-	ErrNilRouter = model.ErrNilRouter
+	ErrNilRouter	= model.ErrNilRouter
 
 	// ErrNoTracer is returned when Mount is called without a tracer, which is
 	// a dashboard with nothing to show.
-	ErrNoTracer = model.ErrNoTracer
+	ErrNoTracer	= model.ErrNoTracer
 
 	// ErrInvalidOptions is the base error for every configuration failure.
-	ErrInvalidOptions = model.ErrInvalidOptions
+	ErrInvalidOptions	= model.ErrInvalidOptions
 
 	// ErrInvalidPath is returned when Options.Path is not an absolute path.
-	ErrInvalidPath = model.ErrInvalidPath
+	ErrInvalidPath	= model.ErrInvalidPath
 
 	// ErrInvalidSampleRate is returned when Options.SampleRate is outside
 	// [0,100].
-	ErrInvalidSampleRate = model.ErrInvalidSampleRate
+	ErrInvalidSampleRate	= model.ErrInvalidSampleRate
 
 	// ErrTraceNotFound is returned when a trace ID is not in the ring buffer.
-	ErrTraceNotFound = model.ErrTraceNotFound
+	ErrTraceNotFound	= model.ErrTraceNotFound
 
 	// ErrDisabled is returned when a trace is requested from a disabled tracer.
-	ErrDisabled = model.ErrDisabled
+	ErrDisabled	= model.ErrDisabled
 )
 ```
 
@@ -534,9 +550,11 @@ var (
 
 ## Function symbols
 
+- `func BuildFunnel (traces []Trace) Funnel`
 - `func Do (ctx context.Context, name string, fn func(context.Context) error, kind ...Kind) error`
 - `func Environ (ctx context.Context) []string`
 - `func Event (ctx context.Context, name string, from ...string) *Span`
+- `func Funnels (traces []Trace) []Funnel`
 - `func Inject (ctx context.Context, header http.Header)`
 - `func Mount (r Router, t *Tracer) error`
 - `func New (opts Options) (*Tracer, error)`
@@ -574,12 +592,21 @@ var (
 - `func (*Tracer) Traces () []Trace`
 - `func (RouterFunc) Handle (pattern string, h http.Handler)`
 
-### `Do`
+### `BuildFunnel`
 
-`Do` runs fn inside a span, records the returned error on it and ends it. The error is returned unchanged.
+`BuildFunnel` returns the aggregate funnel DAG of the traces.
 
 ```go
-func Do(ctx context.Context, name string, fn func(context.Context) error, kind ...Kind) error
+func BuildFunnel (traces []Trace) Funnel
+```
+
+### `Do`
+
+`Do` runs fn inside a span, records the returned error on it and ends it. The
+error is returned unchanged.
+
+```go
+func Do (ctx context.Context, name string, fn func(context.Context) error, kind ...Kind) error
 ```
 
 ### `Environ`
@@ -587,7 +614,7 @@ func Do(ctx context.Context, name string, fn func(context.Context) error, kind .
 `Environ` returns the TRACEPARENT and TRACESTATE of the trace in ctx.
 
 ```go
-func Environ(ctx context.Context) []string
+func Environ (ctx context.Context) []string
 ```
 
 ### `Event`
@@ -595,7 +622,15 @@ func Environ(ctx context.Context) []string
 `Event` records a funnel step on the trace in ctx.
 
 ```go
-func Event(ctx context.Context, name string, from ...string) *Span
+func Event (ctx context.Context, name string, from ...string) *Span
+```
+
+### `Funnels`
+
+`Funnels` returns one Funnel per session, newest first.
+
+```go
+func Funnels (traces []Trace) []Funnel
 ```
 
 ### `Inject`
@@ -603,37 +638,50 @@ func Event(ctx context.Context, name string, from ...string) *Span
 `Inject` writes the trace context of ctx into an outbound header set.
 
 ```go
-func Inject(ctx context.Context, header http.Header)
+func Inject (ctx context.Context, header http.Header)
 ```
 
 ### `Mount`
 
-`Mount` registers the debug front end of t on r, under the path t was configured with. Mounting the tracer itself, r.Handle(path, tracer), is equivalent; this call adds the patterns each router uses to serve a subtree.
+`Mount` registers the debug front end of t on r, under the path t was
+configured with. Mounting the tracer itself, r.Handle(path, tracer), is
+equivalent; this call adds the patterns each router uses to serve a subtree.
 
-Three patterns are registered: the bare path, the trailing slash form that is the subtree on a ServeMux, and the /* wildcard that is the subtree on chi. Each router uses the ones it understands.
+Three patterns are registered: the bare path, the trailing slash form that
+is the subtree on a ServeMux, and the /* wildcard that is the subtree on
+chi. Each router uses the ones it understands.
 
 It returns an error when r or t is nil.
 
 ```go
-func Mount(r Router, t *Tracer) error
+func Mount (r Router, t *Tracer) error
 ```
 
 ### `New`
 
-`New` returns a tracer built from opts. Nothing is stored in a package level variable: the tracer a request records into is the one in its context, and the tracer an entry point uses is the one handed to it.
+`New` returns a tracer built from opts. Nothing is stored in a package level
+variable: the tracer a request records into is the one in its context, and
+the tracer an entry point uses is the one handed to it.
 
-With Options.ReadEnv set, which is what NewOptions returns, the OIDA_* environment is applied to opts first. A variable applies only where the code left the field at its default, so options set in code win over the environment, and a variable set to nothing leaves the default alone. The configuration guide lists them.
+With Options.ReadEnv set, which is what NewOptions returns, the OIDA_*
+environment is applied to opts first. A variable applies only where the code
+left the field at its default, so options set in code win over the
+environment, and a variable set to nothing leaves the default alone. The
+configuration guide lists them.
 
 ```go
-func New(opts Options) (*Tracer, error)
+func New (opts Options) (*Tracer, error)
 ```
 
 ### `NewAuth`
 
-`NewAuth` builds the authentication state out of the options, or nil when no authentication option is set: no allow list, no users and no signing secret leaves the front end open. Session mints a token from it, which is how a deployment issues one for a job that reads the dashboard API.
+`NewAuth` builds the authentication state out of the options, or nil when no
+authentication option is set: no allow list, no users and no signing secret
+leaves the front end open. Session mints a token from it, which is how a
+deployment issues one for a job that reads the dashboard API.
 
 ```go
-func NewAuth(opts Options) (*Auth, error)
+func NewAuth (opts Options) (*Auth, error)
 ```
 
 ### `NewOptions`
@@ -641,15 +689,16 @@ func NewAuth(opts Options) (*Auth, error)
 `NewOptions` returns the default options for the named service.
 
 ```go
-func NewOptions(serviceName string) Options
+func NewOptions (serviceName string) Options
 ```
 
 ### `Propagate`
 
-`Propagate` returns the trace context of the innermost span in ctx, which an outbound call names as its parent.
+`Propagate` returns the trace context of the innermost span in ctx, which an
+outbound call names as its parent.
 
 ```go
-func Propagate(ctx context.Context) TraceContext
+func Propagate (ctx context.Context) TraceContext
 ```
 
 ### `RecordError`
@@ -663,10 +712,11 @@ if err := store.Save(ctx, u); err != nil {
 }
 ```
 
-It is Span.RecordError for code that holds a context rather than the span. A nil error, a context without a trace and an unsampled request are no-ops.
+It is Span.RecordError for code that holds a context rather than the span. A
+nil error, a context without a trace and an unsampled request are no-ops.
 
 ```go
-func RecordError(ctx context.Context, err error)
+func RecordError (ctx context.Context, err error)
 ```
 
 ### `SpanFromContext`
@@ -674,12 +724,14 @@ func RecordError(ctx context.Context, err error)
 `SpanFromContext` returns the innermost span in ctx, or nil.
 
 ```go
-func SpanFromContext(ctx context.Context) *Span
+func SpanFromContext (ctx context.Context) *Span
 ```
 
 ### `Start`
 
-`Start` records a span in the trace carried by ctx and returns a context carrying it. When ctx has no trace, or the trace was not sampled, it returns ctx unchanged and a nil span: every span method tolerates that.
+`Start` records a span in the trace carried by ctx and returns a context
+carrying it. When ctx has no trace, or the trace was not sampled, it returns
+ctx unchanged and a nil span: every span method tolerates that.
 
 ```go
 ctx, span := oida.Start(ctx, "SELECT users", oida.KindDatabase)
@@ -689,68 +741,83 @@ defer span.End()
 The kind is optional and defaults to KindInternal.
 
 ```go
-func Start(ctx context.Context, name string, kind ...Kind) (context.Context, *Span)
+func Start (ctx context.Context, name string, kind ...Kind) (context.Context, *Span)
 ```
 
 ### `StartAuto`
 
-`StartAuto` is Start with the span name read from a symbol. Pass a function or a value and the package, type and function names are joined with a dot, which gives names like billing.UserStore.GetUsers without spelling them out.
+`StartAuto` is Start with the span name read from a symbol. Pass a function or
+a value and the package, type and function names are joined with a dot, which
+gives names like billing.UserStore.GetUsers without spelling them out.
 
 ```go
 ctx, span := oida.StartAuto(ctx, s.GetUsers)
 defer span.End()
 ```
 
-The name comes from reflection and the runtime symbol table, so it does not survive a stripped binary and reads oddly for anonymous functions. Use Start where either matters, or where the call is hot enough for the reflection to show up.
+The name comes from reflection and the runtime symbol table, so it does not
+survive a stripped binary and reads oddly for anonymous functions. Use Start
+where either matters, or where the call is hot enough for the reflection to
+show up.
 
 ```go
-func StartAuto(ctx context.Context, symbol any, kind ...Kind) (context.Context, *Span)
+func StartAuto (ctx context.Context, symbol any, kind ...Kind) (context.Context, *Span)
 ```
 
 ### `StartDebug`
 
-`StartDebug` is Start for a debug span: one the trace keeps only when it ran at least Options.DebugSpanMinDuration, and counts in Trace.DroppedSpans when it did not.
+`StartDebug` is Start for a debug span: one the trace keeps only when it ran
+at least Options.DebugSpanMinDuration, and counts in Trace.DroppedSpans when
+it did not.
 
 ```go
 ctx, span := oida.StartDebug(ctx, "Row::text")
 defer span.End()
 ```
 
-Use it where the call is instrumented because it might be slow and not because it is interesting: a frame of an interpreter, a column read, a cache lookup. The filter runs as the span ends, so the span nests and carries attributes like any other while the region runs.
+Use it where the call is instrumented because it might be slow and not
+because it is interesting: a frame of an interpreter, a column read, a
+cache lookup. The filter runs as the span ends, so the span nests and
+carries attributes like any other while the region runs.
 
 ```go
-func StartDebug(ctx context.Context, name string, kind ...Kind) (context.Context, *Span)
+func StartDebug (ctx context.Context, name string, kind ...Kind) (context.Context, *Span)
 ```
 
 ### `StartDebugSpan`
 
-`StartDebugSpan` is StartDebug without deriving a context, for a debug span that will not nest.
+`StartDebugSpan` is StartDebug without deriving a context, for a debug span
+that will not nest.
 
 ```go
-func StartDebugSpan(ctx context.Context, name string, kind ...Kind) *Span
+func StartDebugSpan (ctx context.Context, name string, kind ...Kind) *Span
 ```
 
 ### `StartRequest`
 
-`StartRequest` is Start for code holding an *http.Request rather than a context. It returns a request carrying the span, so spans started from the returned request nest below this one.
+`StartRequest` is Start for code holding an *http.Request rather than a
+context. It returns a request carrying the span, so spans started from the
+returned request nest below this one.
 
 ```go
 r, span := oida.StartRequest(r, "user.Handler")
 defer span.End()
 ```
 
-When the request carries no trace it is returned unchanged along with a nil span, so the unsampled path allocates nothing.
+When the request carries no trace it is returned unchanged along with a nil
+span, so the unsampled path allocates nothing.
 
 ```go
-func StartRequest(r *http.Request, name string, kind ...Kind) (*http.Request, *Span)
+func StartRequest (r *http.Request, name string, kind ...Kind) (*http.Request, *Span)
 ```
 
 ### `StartSpan`
 
-`StartSpan` records a span without deriving a context. Use it for leaf spans that will not nest.
+`StartSpan` records a span without deriving a context. Use it for leaf spans
+that will not nest.
 
 ```go
-func StartSpan(ctx context.Context, name string, kind ...Kind) *Span
+func StartSpan (ctx context.Context, name string, kind ...Kind) *Span
 ```
 
 ### `TraceFromContext`
@@ -758,15 +825,17 @@ func StartSpan(ctx context.Context, name string, kind ...Kind) *Span
 `TraceFromContext` returns the trace in ctx, or nil.
 
 ```go
-func TraceFromContext(ctx context.Context) *Trace
+func TraceFromContext (ctx context.Context) *Trace
 ```
 
 ### `TraceID`
 
-`TraceID` returns the identifier of the trace in ctx, or an empty string. It is the value of the Request-Id header for HTTP traces, which makes it the cheapest correlation key for logs.
+`TraceID` returns the identifier of the trace in ctx, or an empty string. It is
+the value of the Request-Id header for HTTP traces, which makes it the
+cheapest correlation key for logs.
 
 ```go
-func TraceID(ctx context.Context) string
+func TraceID (ctx context.Context) string
 ```
 
 ### `TraceParent`
@@ -774,15 +843,16 @@ func TraceID(ctx context.Context) string
 `TraceParent` returns the traceparent header of the span in ctx.
 
 ```go
-func TraceParent(ctx context.Context) string
+func TraceParent (ctx context.Context) string
 ```
 
 ### `WithTrace`
 
-`WithTrace` returns a context carrying the trace. Spans started from the returned context, or any context derived from it, are recorded on it.
+`WithTrace` returns a context carrying the trace. Spans started from the
+returned context, or any context derived from it, are recorded on it.
 
 ```go
-func WithTrace(ctx context.Context, t *Trace) context.Context
+func WithTrace (ctx context.Context, t *Trace) context.Context
 ```
 
 ### `Collect`
@@ -790,7 +860,7 @@ func WithTrace(ctx context.Context, t *Trace) context.Context
 `Collect` records a collection and answers one Collected per transaction.
 
 ```go
-func (*Tracer) Collect(ctx context.Context, collection Collection) (Receipt, error)
+func (*Tracer) Collect (ctx context.Context, collection Collection) (Receipt, error)
 ```
 
 ### `Enabled`
@@ -798,15 +868,17 @@ func (*Tracer) Collect(ctx context.Context, collection Collection) (Receipt, err
 `Enabled` reports whether the tracer records traces.
 
 ```go
-func (*Tracer) Enabled() bool
+func (*Tracer) Enabled () bool
 ```
 
 ### `Finish`
 
-`Finish` completes a trace and moves it into the ring buffer. The trace keeps its recorded values, so a caller holding it may still read it; the stored copy is read back through Traces, Trace and Snapshot.
+`Finish` completes a trace and moves it into the ring buffer. The trace
+keeps its recorded values, so a caller holding it may still read it; the
+stored copy is read back through Traces, Trace and Snapshot.
 
 ```go
-func (*Tracer) Finish(trace *Trace)
+func (*Tracer) Finish (trace *Trace)
 ```
 
 ### `Live`
@@ -814,68 +886,82 @@ func (*Tracer) Finish(trace *Trace)
 `Live` returns the traces currently in flight, newest first.
 
 ```go
-func (*Tracer) Live() []Trace
+func (*Tracer) Live () []Trace
 ```
 
 ### `Middleware`
 
-`Middleware` records every sampled request handled by next. It is compatible with chi's Use, with alice, and with any func(http.Handler) http.Handler chain:
+`Middleware` records every sampled request handled by next. It is compatible
+with chi's Use, with alice, and with any func(http.Handler) http.Handler
+chain:
 
 ```go
 r.Use(tracer.Middleware)
 ```
 
-A nil tracer passes every request through, so instrumented wiring runs unchanged in a process that built none.
+A nil tracer passes every request through, so instrumented wiring runs
+unchanged in a process that built none.
 
 ```go
-func (*Tracer) Middleware(next http.Handler) http.Handler
+func (*Tracer) Middleware (next http.Handler) http.Handler
 ```
 
 ### `Observe`
 
-`Observe` runs fn inside its own trace, records the returned error and completes the trace. It is what background jobs and cron ticks should use.
+`Observe` runs fn inside its own trace, records the returned error and
+completes the trace. It is what background jobs and cron ticks should use.
 
 ```go
-func (*Tracer) Observe(ctx context.Context, name string, fn func(context.Context) error) error
+func (*Tracer) Observe (ctx context.Context, name string, fn func(context.Context) error) error
 ```
 
 ### `Options`
 
-`Options` returns the options the tracer was built with, as a copy the caller owns. The retention driver is left out and the list and map are cloned: a reader of the configuration has no business reaching the storage behind it or rewriting what the tracer runs on.
+`Options` returns the options the tracer was built with, as a copy the caller
+owns. The retention driver is left out and the list and map are cloned: a
+reader of the configuration has no business reaching the storage behind it
+or rewriting what the tracer runs on.
 
 ```go
-func (*Tracer) Options() Options
+func (*Tracer) Options () Options
 ```
 
 ### `Record`
 
-`Record` retains a transaction a client measured and posted, and returns the trace context naming it.
+`Record` retains a transaction a client measured and posted, and returns the
+trace context naming it.
 
-The client keeps its own times and its own identifiers: a browser opens the trace, names the span its calls will carry, and the recorder records what it reports. Nothing else in this package trusts a client that way, so the route in front of this is off until a deployment turns it on.
+The client keeps its own times and its own identifiers: a browser opens the
+trace, names the span its calls will carry, and the recorder records what
+it reports. Nothing else in this package trusts a client that way, so the
+route in front of this is off until a deployment turns it on.
 
 ```go
-func (*Tracer) Record(ctx context.Context, tx Transaction) (Collected, error)
+func (*Tracer) Record (ctx context.Context, tx Transaction) (Collected, error)
 ```
 
 ### `ReportError`
 
-`ReportError` forwards a failure to Options.OnError, which is where the front end reports its render failures too. Nothing is written to stdout or stderr.
+`ReportError` forwards a failure to Options.OnError, which is where the front
+end reports its render failures too. Nothing is written to stdout or stderr.
 
 ```go
-func (*Tracer) ReportError(err error)
+func (*Tracer) ReportError (err error)
 ```
 
 ### `Reset`
 
-`Reset` drops every retained trace and the lifetime counters. Traces in flight are left alone and are recorded when they complete.
+`Reset` drops every retained trace and the lifetime counters. Traces in flight
+are left alone and are recorded when they complete.
 
 ```go
-func (*Tracer) Reset()
+func (*Tracer) Reset ()
 ```
 
 ### `ServeHTTP`
 
-`ServeHTTP` serves the debug front end of the tracer, so a tracer mounts like any other handler:
+`ServeHTTP` serves the debug front end of the tracer, so a tracer mounts like
+any other handler:
 
 ```go
 mux := http.NewServeMux()
@@ -885,10 +971,11 @@ r := chi.NewRouter()
 r.Mount("/debug/oida", tracer)
 ```
 
-A path that does not start with Options.Path is treated as already relative, the shape http.StripPrefix delivers. A nil tracer serves 404, not a panic.
+A path that does not start with Options.Path is treated as already relative,
+the shape http.StripPrefix delivers. A nil tracer serves 404, not a panic.
 
 ```go
-func (*Tracer) ServeHTTP(w http.ResponseWriter, r *http.Request)
+func (*Tracer) ServeHTTP (w http.ResponseWriter, r *http.Request)
 ```
 
 ### `SetEnabled`
@@ -896,28 +983,31 @@ func (*Tracer) ServeHTTP(w http.ResponseWriter, r *http.Request)
 `SetEnabled` turns recording on or off at runtime. Retained traces are kept.
 
 ```go
-func (*Tracer) SetEnabled(enabled bool)
+func (*Tracer) SetEnabled (enabled bool)
 ```
 
 ### `Snapshot`
 
-`Snapshot` returns a race free copy of the tracer state. Nothing in the result aliases live state.
+`Snapshot` returns a race free copy of the tracer state. Nothing in the result
+aliases live state.
 
 ```go
-func (*Tracer) Snapshot() Snapshot
+func (*Tracer) Snapshot () Snapshot
 ```
 
 ### `StartTrace`
 
-`StartTrace` begins a trace for work that does not arrive over HTTP. The caller must complete it with Finish.
+`StartTrace` begins a trace for work that does not arrive over HTTP. The caller
+must complete it with Finish.
 
 ```go
-func (*Tracer) StartTrace(ctx context.Context, name string) (context.Context, *Trace, error)
+func (*Tracer) StartTrace (ctx context.Context, name string) (context.Context, *Trace, error)
 ```
 
 ### `Subscribe`
 
-`Subscribe` returns a channel notified whenever a trace starts or completes, and a function releasing it. The live view streams from this.
+`Subscribe` returns a channel notified whenever a trace starts or completes,
+and a function releasing it. The live view streams from this.
 
 ```go
 events, cancel := tracer.Subscribe()
@@ -930,23 +1020,27 @@ for range events {
 Notifications are coalesced, so a slow consumer cannot slow down recording.
 
 ```go
-func (*Tracer) Subscribe() (<-chan struct{}, func())
+func (*Tracer) Subscribe () (<-chan struct{}, func())
 ```
 
 ### `Trace`
 
-`Trace` returns the retained or in flight trace with the given ID. A retained trace is read only, the way Traces returns them; an in flight one is a copy the caller owns.
+`Trace` returns the retained or in flight trace with the given ID. A retained
+trace is read only, the way Traces returns them; an in flight one is a copy
+the caller owns.
 
 ```go
-func (*Tracer) Trace(id string) (Trace, bool)
+func (*Tracer) Trace (id string) (Trace, bool)
 ```
 
 ### `Traces`
 
-`Traces` returns the retained traces, newest first. The result is read only: its spans are the ones the front end renders, so recording into them is not a caller's to do.
+`Traces` returns the retained traces, newest first. The result is read only:
+its spans are the ones the front end renders, so recording into them is not
+a caller's to do.
 
 ```go
-func (*Tracer) Traces() []Trace
+func (*Tracer) Traces () []Trace
 ```
 
 ### `Handle`
@@ -954,5 +1048,5 @@ func (*Tracer) Traces() []Trace
 `Handle` implements Router.
 
 ```go
-func (RouterFunc) Handle(pattern string, h http.Handler)
+func (RouterFunc) Handle (pattern string, h http.Handler)
 ```

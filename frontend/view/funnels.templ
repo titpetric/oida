@@ -45,8 +45,8 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 					for _, box := range graph.Nodes {
 						<g class="funnel-node">
 							<title>{ box.Node.Name }: { box.Caption }</title>
-							<rect x={ funnelNumber(box.X) } y={ funnelNumber(box.Y) } width={ funnelNumber(box.Width) } height={ funnelNumber(box.Height) } rx="2"/>
 							<a href={ templ.SafeURL(page.FunnelStepURL(box.Node.Name)) }>
+								<rect x={ funnelNumber(box.X) } y={ funnelNumber(box.Y) } width={ funnelNumber(box.Width) } height={ funnelNumber(box.Height) } rx="2"/>
 								<text class="funnel-name" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 19) }>{ box.Node.Name }</text>
 								<text class="funnel-caption" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 34) }>{ box.Caption }</text>
 								<text class="funnel-place" x={ funnelNumber(box.X + 10) } y={ funnelNumber(box.Y + 47) }>{ box.Place }</text>
@@ -56,7 +56,9 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 				</svg>
 			</div>
 
-			<div class="live-head"><h2>Steps</h2></div>
+			<div class="live-head">
+				<h2>Steps <b>{ strconv.Itoa(len(funnel.Steps)) }</b></h2>
+			</div>
 			<div class="scroll">
 				<table aria-label="Funnel steps">
 					<thead>
@@ -84,7 +86,9 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 				</table>
 			</div>
 
-			<div class="live-head"><h2>Transitions</h2></div>
+			<div class="live-head">
+				<h2>Transitions <b>{ strconv.Itoa(len(funnel.Edges)) }</b></h2>
+			</div>
 			<div class="scroll">
 				<table aria-label="Funnel transitions">
 					<thead>
@@ -100,8 +104,12 @@ templ funnels(page Page, funnel model.Funnel, graph FunnelGraph) {
 					<tbody>
 						for _, edge := range funnel.Edges {
 							<tr>
-								<td class="flex name">{ edge.From }</td>
-								<td class="flex name">{ edge.To }</td>
+								<td class="flex name">
+									<a href={ templ.SafeURL(page.FunnelStepURL(edge.From)) }>{ edge.From }</a>
+								</td>
+								<td class="flex name">
+									<a href={ templ.SafeURL(page.FunnelStepURL(edge.To)) }>{ edge.To }</a>
+								</td>
 								<td class="num">{ strconv.FormatUint(edge.Count, 10) }</td>
 								<td class="num">{ strconv.FormatUint(edge.Sessions, 10) }</td>
 								<td class="num">{ preciseText(edge.AverageDuration) }</td>

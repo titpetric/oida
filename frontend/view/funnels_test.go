@@ -125,7 +125,7 @@ func TestFunnelsText(t *testing.T) {
 	var buffer bytes.Buffer
 	page := Page{Snapshot: model.Snapshot{Service: "test"}}
 	FunnelsText(&buffer, page, testFunnel())
-	for _, want := range []string{"Funnel (2 sessions)", "article:read", "user:login", "1.00s"} {
+	for _, want := range []string{"Funnel (2 sessions, 2 steps, 1 transition)", "article:read", "user:login", "1.00s"} {
 		if !strings.Contains(buffer.String(), want) {
 			t.Fatalf("the text is missing %q", want)
 		}
