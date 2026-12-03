@@ -23,6 +23,7 @@ const (
 	KindCache    Kind = "cache"
 	KindQueue    Kind = "queue"
 	KindBrowser  Kind = "browser"
+	KindEvent    Kind = "event"
 )
 
 // Color returns the stable UI color of the kind. This is a categorical scale,
