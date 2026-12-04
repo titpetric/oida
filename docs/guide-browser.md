@@ -1,6 +1,6 @@
 # The browser library
 
-`oida-trace.js` records what a browser did and posts it to the collect route. One file, no dependencies, no build step. It is served out of the embedded asset tree, so a page includes it from the mount path and nothing else is deployed:
+`oida-trace.js` records what a browser did and posts it to the collect route. One served file, no runtime dependencies. It is built from `frontend/view/src/oida-trace.ts` into `frontend/view/dist/oida-trace.js`, and served out of the embedded asset tree, so a page includes it from the mount path and nothing else is deployed:
 
 ```html
 <script src="/debug/oida/assets/oida-trace.js" data-service="task-ui-web"></script>
@@ -130,11 +130,11 @@ A posted collection carries at most 32 transactions, a transaction at most 256 s
 
 ## Testing it
 
-`atkins js:test` runs the library against a stub of the DOM it reads, in `node` alone with no package.json and no dependencies:
+`atkins js:test` builds the library with `tsc` and runs the TypeScript suite against a stub of the DOM it reads, with `node:test` from the Node runtime. The only dev dependencies are `typescript` and `@types/node`, and neither reaches the served file:
 
-```
-scripts/jstest.js            run the checks
-scripts/jstest.js --print    print what one pageload and one click post
+```bash
+npm run build    # src/oida-trace.ts into dist/oida-trace.js
+npm test         # build, compile the tests and run them
 ```
 
 ---

@@ -38,12 +38,12 @@ tasks:
       - go -C testdata/examples vet ./...
 
   js:test:
-    desc: "Run the browser library against a stub of the DOM"
+    desc: "Build the browser library and run it against a stub of the DOM"
     passthru: true
     cmds:
-      # node alone, no package.json and no dependencies, the way
-      # scripts/shot.js runs.
-      - node scripts/jstest.js
+      # tsc builds src into dist; node:test runs the suite with the one dev
+      # dependency, installed from package.json.
+      - npm test
 
   lint:
     passthru: true

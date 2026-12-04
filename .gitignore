@@ -1,6 +1,8 @@
 /bin
 *.cov
 *.test
+node_modules/
+frontend/view/.test-dist/
 
 # splint writes its document beside the tree it describes, and a job that
 # fails leaves it behind.
