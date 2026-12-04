@@ -41,8 +41,9 @@ tasks:
     desc: "Build the browser library and run it against a stub of the DOM"
     passthru: true
     cmds:
-      # tsc builds src into dist; node:test runs the suite with the one dev
-      # dependency, installed from package.json.
+      # tsc builds src into dist; node:test runs the suite with the dev
+      # dependencies the lockfile pins.
+      - npm ci
       - npm test
 
   lint:

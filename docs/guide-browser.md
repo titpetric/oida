@@ -133,6 +133,7 @@ A posted collection carries at most 32 transactions, a transaction at most 256 s
 `atkins js:test` builds the library with `tsc` and runs the TypeScript suite against a stub of the DOM it reads, with `node:test` from the Node runtime. The only dev dependencies are `typescript` and `@types/node`, and neither reaches the served file:
 
 ```bash
+npm ci           # install the pinned dev dependencies
 npm run build    # src/oida-trace.ts into dist/oida-trace.js
 npm test         # build, compile the tests and run them
 ```
