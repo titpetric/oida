@@ -27,7 +27,6 @@ const (
 	// configured and the request carries no valid session or bearer token. It
 	// draws none of the recorded data.
 	ViewLogin View = "login"
-
 )
 
 // listKinds are the kinds offered in the front end filter, in display order.

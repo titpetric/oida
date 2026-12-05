@@ -1,6 +1,8 @@
 package model
 
-import "testing"
+import (
+	"testing"
+)
 
 const sessionULID = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 
