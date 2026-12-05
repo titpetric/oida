@@ -1,6 +1,6 @@
 # The browser library
 
-`oida-trace.js` records what a browser did and posts it to the collect route. One file, no dependencies, no build step. It is served out of the embedded asset tree, so a page includes it from the mount path and nothing else is deployed:
+`oida-trace.js` records what a browser did and posts it to the collect route. One served file, no runtime dependencies. It is built from `frontend/view/src/oida-trace.ts` into `frontend/view/dist/oida-trace.js`, and served out of the embedded asset tree, so a page includes it from the mount path and nothing else is deployed:
 
 ```html
 <script src="/debug/oida/assets/oida-trace.js" data-service="task-ui-web"></script>
@@ -44,6 +44,8 @@ An action stays open until it has been quiet for a second, so a click that fires
 
 **A close**, when the page goes away: why it went, how long it was visible, and the link the user opened just before it. `visibilitychange` is the trigger, which is the last moment a page reliably observes, with `pagehide` behind it for the browsers that report no visibility. `unload` is never used: a listener on it makes the page ineligible for the back/forward cache, and mobile browsers never fire it. The flush goes out through `navigator.sendBeacon`, which outlives the document.
 
+**A funnel step**, when the page names one: `oidaTrace.event(name, from)`, a `data-oida-event` attribute on the element a click names, or an `oida-event` meta tag on the pageload. The step is recorded as `funnel.step`, and `funnel.from` names an explicit predecessor. The `/funnels` view groups the steps by session and draws the transitions.
+
 ## How the page is observed
 
 Two delegated listeners at the document, both in the capture phase, so neither a handler that stops propagation nor an event that does not bubble can hide an action. A click is attributed to the element a reader would name: `closest("a,button,summary,label,input,select,textarea,[role=button],[data-oida]")`, so a click on the span inside a button names the button.
@@ -79,15 +81,34 @@ Same-origin calls carry the session's `traceparent` and a `tracestate` member `o
 
 In the dashboard the list filters with `?session=<ULID>`, and the Transactions filter `session roots` lists the transactions that carry a session and nest under nothing.
 
+## Funnels
+
+A funnel step names what a visitor did. The pageload takes one from the page head, and a click takes one from the element:
+
+```html
+<meta name="oida-event" content="article:read"/>
+<a href="/login" data-oida-event="user:login" data-oida-from="article:read">Sign in</a>
+```
+
+The pageload records `funnel.step=article:read`. The click records `funnel.step=user:login` and `funnel.from=article:read`. Without `funnel.from`, the step takes the previous distinct step of the session, so the same two steps only need the pageload meta tag.
+
+For work the delegated listeners cannot see, call the API:
+
+```js
+window.oidaTrace.event("user:login", "article:read");
+```
+
+The call posts an `event` transaction in the current session under the pageload. The server records the same step with `oida.Event`, so a handler can mark a funnel step without a browser.
+
 ## Settings
 
-| Attribute      | Default                      | Meaning                                                 |
-|----------------|------------------------------|---------------------------------------------------------|
-| `data-collect` | the script's own path        | Where transactions are posted                           |
-| `data-service` | the recorder's `ServiceName` | What the transactions are attributed to                 |
-| `data-idle`    | `1000`                       | Milliseconds of quiet before an action settles          |
-| `data-session-idle` | `1800`                  | Seconds of quiet before the session is renewed, `0` never |
-| `data-sample`  | `100`                        | Percentage of page views recorded, decided once on load |
+| Attribute           | Default                      | Meaning                                                   |
+|---------------------|------------------------------|-----------------------------------------------------------|
+| `data-collect`      | the script's own path        | Where transactions are posted                             |
+| `data-service`      | the recorder's `ServiceName` | What the transactions are attributed to                   |
+| `data-idle`         | `1000`                       | Milliseconds of quiet before an action settles            |
+| `data-session-idle` | `1800`                       | Seconds of quiet before the session is renewed, `0` never |
+| `data-sample`       | `100`                        | Percentage of page views recorded, decided once on load   |
 
 ## The API
 
@@ -95,6 +116,7 @@ In the dashboard the list filters with `?session=<ULID>`, and the Transactions f
 window.oidaTrace.session();       // the session ULID, and the trace of every call
 window.oidaTrace.traceparent();   // the header a call made now should carry
 window.oidaTrace.action(event, element);
+window.oidaTrace.event(name, from);
 window.oidaTrace.settle();
 window.oidaTrace.flush();
 window.oidaTrace.recorded;        // the receipt of the last post
@@ -108,11 +130,12 @@ A posted collection carries at most 32 transactions, a transaction at most 256 s
 
 ## Testing it
 
-`atkins js:test` runs the library against a stub of the DOM it reads, in `node` alone with no package.json and no dependencies:
+`atkins js:test` builds the library with `tsc` and runs the TypeScript suite against a stub of the DOM it reads, with `node:test` from the Node runtime. The only dev dependencies are `typescript` and `@types/node`, and neither reaches the served file:
 
-```
-scripts/jstest.js            run the checks
-scripts/jstest.js --print    print what one pageload and one click post
+```bash
+npm ci           # install the pinned dev dependencies
+npm run build    # src/oida-trace.ts into dist/oida-trace.js
+npm test         # build, compile the tests and run them
 ```
 
 ---

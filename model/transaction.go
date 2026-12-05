@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// The bounds a posted transaction is held to, so an untrusted client cannot
-// spend the recorder's memory on one request.
+// The bounds a posted transaction is held to against one untrusted request.
 const (
 	maxTransactionName  = 256
 	maxTransactionSpans = 256
@@ -186,8 +185,7 @@ func (tx Transaction) Trace(id string, opts TraceOptions) *Trace {
 	return trace
 }
 
-// spans returns the span list of a recorded transaction: its own span first,
-// then the client's, each below the span its index names.
+// spans returns the transaction's own span followed by the client's, nested.
 func (tx Transaction) spans(started time.Time, trace *Trace) Spans {
 	kind := tx.Kind
 	if kind == "" {
@@ -214,8 +212,7 @@ func (tx Transaction) spans(started time.Time, trace *Trace) Spans {
 	return spans
 }
 
-// depth returns how deep a client span sits below the transaction's own,
-// counting the chain of parents Validate proved finite.
+// depth returns how deep a client span sits below the transaction's own.
 func (tx Transaction) depth(i int) int {
 	depth := 1
 	for parent := tx.Spans[i].Parent; parent > 0; parent = tx.Spans[parent-1].Parent {
@@ -225,7 +222,6 @@ func (tx Transaction) depth(i int) int {
 }
 
 // millis reports whether a client millisecond figure converts to a Duration.
-// A NaN compares false against every bound, and so fails here.
 func millis(value float64) bool {
 	return value >= 0 && value <= maxClientMillis
 }
@@ -238,16 +234,24 @@ func milliseconds(value float64) time.Duration {
 	return time.Duration(value * float64(time.Millisecond))
 }
 
-// capped returns at most maxTransactionAttrs of the attributes a client
-// recorded, so one transaction cannot carry an unbounded map.
+// capped returns at most maxTransactionAttrs of the attributes a client recorded.
 func capped(attributes Attributes) Attributes {
 	if len(attributes) <= maxTransactionAttrs {
 		return attributes
 	}
 	out := make(Attributes, maxTransactionAttrs)
+	// Keep the funnel keys under the cap: they are what a step is.
+	for _, key := range []string{AttrFunnelStep, AttrFunnelFrom} {
+		if value, ok := attributes[key]; ok {
+			out[key] = value
+		}
+	}
 	for key, value := range attributes {
 		if len(out) == maxTransactionAttrs {
 			break
+		}
+		if _, ok := out[key]; ok {
+			continue
 		}
 		out[key] = value
 	}
@@ -264,8 +268,7 @@ func firstString(values ...string) string {
 	return ""
 }
 
-// session returns the session the transaction names, from its own field or,
-// failing that, from the tracestate it carried.
+// session returns the session the transaction names, or the one it carried.
 func (tx Transaction) session() string {
 	if ValidSessionID(tx.SessionID) {
 		return tx.SessionID

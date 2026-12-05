@@ -27,7 +27,10 @@ templ statistics(page Page) {
 				</thead>
 				<tbody>
 					for _, stat := range page.Snapshot.Statistics.Top {
-						<tr class={ templ.KV("failed", stat.Errors > 0) }>
+						<tr
+							class={ templ.KV("failed", stat.Errors > 0) }
+							data-href={ page.StatURL(stat.Host, stat.Name) }
+						>
 							<td>
 								<span class="share">
 									<span class="bar solid"><span style={ shareStyle(stat.Share) }></span></span>
@@ -36,7 +39,10 @@ templ statistics(page Page) {
 							</td>
 							<td class="num c-medium">{ strconv.FormatUint(stat.Count, 10) }</td>
 							<td class="num c-medium">{ strconv.FormatUint(stat.Errors, 10) }</td>
-							<td class="flex name" title={ stat.Name + " · " + stat.Host }>{ stat.Name }<span class="mobile-stat-host"> · { stat.Host }</span></td>
+							<td class="flex name" title={ stat.Name + " · " + stat.Host }>
+								<a href={ templ.SafeURL(page.StatURL(stat.Host, stat.Name)) }>{ stat.Name }</a>
+								<span class="mobile-stat-host"> · { stat.Host }</span>
+							</td>
 							<td class="dim c-wide">{ stat.Host }</td>
 							<td class="num">{ preciseText(stat.AverageDuration) }</td>
 							<td class="num c-medium">{ preciseText(stat.MaxDuration) }</td>

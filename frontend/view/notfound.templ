@@ -1,0 +1,19 @@
+package view
+
+// notfound renders a missing page with the way back to the dashboard.
+templ notfound(page Page, requestPath string) {
+	@Layout(page) {
+		<div class="empty">
+			<p><b>Not found</b></p>
+			<p>
+				There is nothing at <code>{ requestPath }</code>.
+			</p>
+			<p>
+				<a href={ templ.SafeURL(page.Path) }>Back to the dashboard</a>
+				or browse <a href={ templ.SafeURL(page.URL(ViewList)) }>traces</a>,
+				<a href={ templ.SafeURL(page.StatsURL()) }>statistics</a>,
+				<a href={ templ.SafeURL(page.FunnelsURL()) }>funnels</a>.
+			</p>
+		</div>
+	}
+}

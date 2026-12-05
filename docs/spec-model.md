@@ -16,6 +16,7 @@ const (
 	KindCache    Kind = "cache"
 	KindQueue    Kind = "queue"
 	KindBrowser  Kind = "browser"
+	KindEvent    Kind = "event"
 )
 ```
 
@@ -89,10 +90,14 @@ The set of keys is open. These are the keys the front end understands, and rende
 const (
 	AttrMemoryLimit = "memory_limit" // bytes, on the trace
 	AttrMemoryUsage = "memory_usage" // bytes, on the trace and on its spans
+	AttrFunnelStep  = "funnel.step"  // the funnel step name
+	AttrFunnelFrom  = "funnel.from"  // the explicit predecessor
 )
 ```
 
 `memory_limit` is the ceiling the transaction ran under. `memory_usage` is the memory in use when a span or a trace finished, so the readings across the spans of a trace are the memory curve of the request, and the span where the curve steps is the span that allocated. A runtime that charges allocations to the request, such as an interpreter, reports both; the Go runtime reports neither, because there the heap belongs to the process. `MemoryUse` covers what Go can say.
+
+`funnel.step` names the funnel step a transaction recorded, such as `article:read`. `funnel.from` names its explicit predecessor, such as `article:read` on a `user:login` click. Both live on the trace and on the `KindEvent` span. A step with no predecessor takes the previous distinct step of the session.
 
 `Attributes.Int64(key)` reads a numeric value as an integer whatever type it arrived as, so a number that came back through JSON as a float, or over a wire as a decimal string, still reads as one. It reports false for a missing key and for a value that is not a number. `IsBytes(key)` reports whether a key holds a size in bytes.
 
@@ -261,3 +266,35 @@ type HostStat struct {
 ```
 
 `Top` groups retained traces by host and routed name. `Hosts` combines lifetime request counts with statistics from the retained trace window.
+
+## Funnel
+
+A funnel is the aggregate graph of the steps the retained traces recorded, grouped by session and ordered by start time.
+
+```go
+type Funnel struct {
+	Session  string       `json:"session,omitempty"`
+	Sessions uint64       `json:"sessions"`
+	Steps    []FunnelNode `json:"steps"`
+	Edges    []FunnelEdge `json:"edges"`
+}
+
+type FunnelNode struct {
+	Name     string `json:"name"`
+	Host     string `json:"host,omitempty"`
+	Route    string `json:"route,omitempty"`
+	Count    uint64 `json:"count"`
+	Sessions uint64 `json:"sessions"`
+}
+
+type FunnelEdge struct {
+	From            string        `json:"from"`
+	To              string        `json:"to"`
+	Count           uint64        `json:"count"`
+	Sessions        uint64        `json:"sessions"`
+	AverageDuration time.Duration `json:"average_transition_ns"`
+	MedianDuration  time.Duration `json:"median_transition_ns"`
+}
+```
+
+A trace contributes one step: `funnel.step` on the trace, or on its first `KindEvent` span. Adjacent repeats collapse. An edge runs from `funnel.from` when recorded and from the previous step otherwise. An aggregate graph leaves `Session` empty; a graph from `Funnels` names the session it was built from. Node counts, session counts and transition durations cover the retained window only.

@@ -1,6 +1,11 @@
 /bin
 *.cov
 *.test
+node_modules/
+frontend/view/.test-dist/
+
+# The review screenshots, published by atkins deploy and never committed.
+/screenshots/
 
 # splint writes its document beside the tree it describes, and a job that
 # fails leaves it behind.

@@ -75,6 +75,36 @@ type Auth = model.Auth
 </details>
 
 <details>
+<summary><code>type Funnel</code></summary>
+
+```go
+// Funnel is the aggregate graph of the steps a window of traces recorded.
+type Funnel = model.Funnel
+```
+
+</details>
+
+<details>
+<summary><code>type FunnelEdge</code></summary>
+
+```go
+// FunnelEdge records an ordered transition between two steps.
+type FunnelEdge = model.FunnelEdge
+```
+
+</details>
+
+<details>
+<summary><code>type FunnelNode</code></summary>
+
+```go
+// FunnelNode records one step of the funnel.
+type FunnelNode = model.FunnelNode
+```
+
+</details>
+
+<details>
 <summary><code>type LogEntry</code></summary>
 
 ```go
@@ -311,6 +341,16 @@ const DefaultPath = model.DefaultPath
 </details>
 
 <details>
+<summary><code>const KindEvent</code></summary>
+
+```go
+// KindEvent classifies a span that records a funnel step.
+const KindEvent = model.KindEvent
+```
+
+</details>
+
+<details>
 <summary><code>const RequestIDHeader</code></summary>
 
 ```go
@@ -407,6 +447,22 @@ const (
 </details>
 
 <details>
+<summary><code>const AttrFunnelStep, AttrFunnelFrom</code></summary>
+
+```go
+// Attribute keys reserved for funnel steps.
+const (
+	// AttrFunnelStep names the funnel step a trace records.
+	AttrFunnelStep = model.AttrFunnelStep
+
+	// AttrFunnelFrom names the explicit predecessor of a funnel step.
+	AttrFunnelFrom = model.AttrFunnelFrom
+)
+```
+
+</details>
+
+<details>
 <summary><code>const TraceParentHeader, TraceStateHeader</code></summary>
 
 ```go
@@ -478,8 +534,11 @@ var (
 
 ## Function symbols
 
+- `func BuildFunnel (traces []Trace) Funnel`
 - `func Do (ctx context.Context, name string, fn func(context.Context) error, kind ...Kind) error`
 - `func Environ (ctx context.Context) []string`
+- `func Event (ctx context.Context, name string, from ...string) *Span`
+- `func Funnels (traces []Trace) []Funnel`
 - `func Inject (ctx context.Context, header http.Header)`
 - `func Mount (r Router, t *Tracer) error`
 - `func New (opts Options) (*Tracer, error)`
@@ -517,6 +576,14 @@ var (
 - `func (*Tracer) Traces () []Trace`
 - `func (RouterFunc) Handle (pattern string, h http.Handler)`
 
+### `BuildFunnel`
+
+`BuildFunnel` returns the aggregate funnel DAG of the traces.
+
+```go
+func BuildFunnel(traces []Trace) Funnel
+```
+
 ### `Do`
 
 `Do` runs fn inside a span, records the returned error on it and ends it. The error is returned unchanged.
@@ -531,6 +598,22 @@ func Do(ctx context.Context, name string, fn func(context.Context) error, kind .
 
 ```go
 func Environ(ctx context.Context) []string
+```
+
+### `Event`
+
+`Event` records a funnel step on the trace in ctx.
+
+```go
+func Event(ctx context.Context, name string, from ...string) *Span
+```
+
+### `Funnels`
+
+`Funnels` returns one Funnel per session, newest first.
+
+```go
+func Funnels(traces []Trace) []Funnel
 ```
 
 ### `Inject`

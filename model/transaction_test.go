@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -159,6 +160,25 @@ func TestTransaction_TraceOfNoDuration(t *testing.T) {
 	}
 	if clone := trace.Clone(); clone.Duration != 0 {
 		t.Fatalf("the clone took %s, want none", clone.Duration)
+	}
+}
+
+// TestCappedKeepsFunnelKeys keeps the step under the attribute cap.
+func TestCappedKeepsFunnelKeys(t *testing.T) {
+	attributes := Attributes{
+		AttrFunnelStep: "user:login",
+		AttrFunnelFrom: "article:read",
+	}
+	for i := 0; i < maxTransactionAttrs+5; i++ {
+		attributes[fmt.Sprintf("data-%02d", i)] = "value"
+	}
+
+	out := capped(attributes)
+	if len(out) != maxTransactionAttrs {
+		t.Fatalf("capped returned %d attributes", len(out))
+	}
+	if out[AttrFunnelStep] != "user:login" || out[AttrFunnelFrom] != "article:read" {
+		t.Fatalf("the funnel keys were dropped: %+v", out)
 	}
 }
 

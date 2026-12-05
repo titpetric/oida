@@ -9,20 +9,47 @@ import (
 	"github.com/a-h/templ"
 )
 
-// assetFS holds the front end assets. The whole tree is embedded, so dropping
-// a file into frontend/assets serves it without touching this file.
+// assetFS holds the front end assets, and the built browser library beside
+// them. The whole asset tree is embedded, so dropping a file into it serves
+// without touching this file.
 //
-//go:embed all:assets
+//go:embed all:assets all:dist
 var assetFS embed.FS
 
 // AssetPrefix is the route the asset tree is served under, relative to the
 // mount path.
 const AssetPrefix = "/assets/"
 
+// traceAsset is the served path of the browser library built into dist.
+const traceAsset = "assets/oida-trace.js"
+
+// assetsFS serves the built browser library under the asset tree.
+type assetsFS struct {
+	embed.FS
+}
+
+// Open reads one served asset, mapping the browser library into dist.
+func (f assetsFS) Open(name string) (fs.File, error) {
+	return f.FS.Open(assetPath(name))
+}
+
+// ReadFile reads one served asset, mapping the browser library into dist.
+func (f assetsFS) ReadFile(name string) ([]byte, error) {
+	return f.FS.ReadFile(assetPath(name))
+}
+
+// assetPath maps a served asset to the path it is embedded under.
+func assetPath(name string) string {
+	if name == traceAsset {
+		return "dist/oida-trace.js"
+	}
+	return name
+}
+
 // Assets returns the embedded tree, whose paths line up with the URLs they are
 // served at.
 func Assets() fs.FS {
-	return assetFS
+	return assetsFS{FS: assetFS}
 }
 
 // asset reads one embedded asset, returning an empty string when it is absent.

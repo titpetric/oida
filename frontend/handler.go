@@ -40,9 +40,7 @@ type handler struct {
 
 var _ http.Handler = (*handler)(nil)
 
-// Handler returns the debug front end handler of one recorder, configured
-// the way that recorder is. It is the shortest path from a tracer to a
-// dashboard, and it is what the tracer's own ServeHTTP builds.
+// Handler returns the debug front end handler of one recorder.
 func Handler(recorder model.Recorder) http.Handler {
 	opts := model.NewOptions("")
 	if recorder != nil {
@@ -60,8 +58,7 @@ func newHandler(opts model.Options, recorder model.Recorder) *handler {
 	return &handler{opts: opts, recorder: recorder, auth: auth}
 }
 
-// tracer returns the recorder the request reads: the bound one, or an empty
-// recorder while the dashboard is mounted without one.
+// tracer returns the bound recorder, or an empty one.
 func (h *handler) tracer() model.Recorder {
 	if h.recorder != nil {
 		return h.recorder
@@ -69,9 +66,7 @@ func (h *handler) tracer() model.Recorder {
 	return nopRecorder{}
 }
 
-// ServeHTTP routes one front end request. The route handlers report their
-// failures through Options.OnError themselves, so serveHTTP returning an
-// error is the exception, reported the same way.
+// ServeHTTP routes one front end request and reports a failure.
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := h.serveHTTP(w, r); err != nil {
 		h.tracer().ReportError(err)
@@ -123,6 +118,8 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request) error {
 		h.serveEvents(w, r)
 	case route == "/stats":
 		h.serveStats(w, r)
+	case route == "/funnels":
+		h.serveFunnels(w, r)
 	case route == model.CollectRoute:
 		h.serveCollect(w, r)
 	case strings.HasPrefix(route, view.AssetPrefix):
@@ -132,13 +129,12 @@ func (h *handler) serveHTTP(w http.ResponseWriter, r *http.Request) error {
 			h.serveDetail(w, r, strings.Trim(id, "/"))
 			return nil
 		}
-		http.NotFound(w, r)
+		h.notFound(w, r)
 	}
 	return nil
 }
 
-// relative strips the mount path from the request path, so the same handler
-// works under chi's Mount, a ServeMux pattern and http.StripPrefix.
+// relative strips the mount path from the request path.
 func (h *handler) relative(r *http.Request) string {
 	path := r.URL.Path
 	if rest, ok := strings.CutPrefix(path, h.opts.Path); ok {
@@ -151,6 +147,7 @@ func (h *handler) relative(r *http.Request) string {
 func (h *handler) serveHosts(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewHosts, r)
+	page.Title = "Hosts"
 	page.Refresh = 0
 
 	switch negotiate(r) {
@@ -167,6 +164,7 @@ func (h *handler) serveHosts(w http.ResponseWriter, r *http.Request) {
 func (h *handler) serveList(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewList, r)
+	page.Title = "Traces"
 	snapshot.Log = view.Filter(snapshot.Log, page)
 	view.Sort(snapshot.Log, page.Sort, page.Ascending)
 	if page.Limit > 0 && len(snapshot.Log) > page.Limit {
@@ -189,6 +187,11 @@ func (h *handler) serveList(w http.ResponseWriter, r *http.Request) {
 // serveLive renders the live feed.
 func (h *handler) serveLive(w http.ResponseWriter, r *http.Request) {
 	page := view.NewLivePage(h.opts, h.tracer().Snapshot(), r)
+	page.Title = "Live"
+	// ?stream=off is the static representation: it does not reload either.
+	if r.URL.Query().Get("stream") == "off" {
+		page.Refresh = 0
+	}
 	snapshot := page.Snapshot
 
 	switch negotiate(r) {
@@ -205,7 +208,18 @@ func (h *handler) serveLive(w http.ResponseWriter, r *http.Request) {
 func (h *handler) serveStats(w http.ResponseWriter, r *http.Request) {
 	snapshot := h.tracer().Snapshot()
 	page := view.NewPage(h.opts, snapshot, view.ViewStats, r)
+	page.Title = "Statistics"
 	page.Refresh = 0
+	if page.Filtered() {
+		requests := make(map[string]uint64, 1)
+		for _, host := range snapshot.Statistics.Hosts {
+			if host.Host == page.Host {
+				requests[host.Host] = host.Requests
+			}
+		}
+		snapshot.Statistics = model.Statistics(view.Filter(snapshot.Log, page), h.opts.RingBufferSize, h.opts.TopRequests, requests)
+		page.Snapshot = snapshot
+	}
 
 	switch negotiate(r) {
 	case formatJSON:
@@ -220,12 +234,12 @@ func (h *handler) serveStats(w http.ResponseWriter, r *http.Request) {
 // serveDetail renders one trace.
 func (h *handler) serveDetail(w http.ResponseWriter, r *http.Request, id string) {
 	if !model.ValidID(id) {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 	trace, ok := h.tracer().Trace(id)
 	if !ok {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 
@@ -254,9 +268,7 @@ func (h *handler) serveDetail(w http.ResponseWriter, r *http.Request, id string)
 	}
 }
 
-// serveAsset serves a file from the embedded asset tree. The file server
-// resolves content types and rejects traversal, so anything dropped into
-// frontend/assets is served without further wiring.
+// serveAsset serves a file from the embedded asset tree.
 func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, route string) {
 	w.Header().Set("Cache-Control", "max-age=3600")
 
@@ -273,12 +285,10 @@ func (h *handler) serveAsset(w http.ResponseWriter, r *http.Request, route strin
 	http.FileServerFS(view.Assets()).ServeHTTP(w, request)
 }
 
-// serveEvents streams the live view over server sent events. The stream is
-// driven by trace activity, not by a timer: the tracer wakes it when a trace
-// starts or completes, and a burst of traces produces one redraw.
+// serveEvents streams the live view over server sent events.
 func (h *handler) serveEvents(w http.ResponseWriter, r *http.Request) {
 	if !h.opts.LiveStream {
-		http.NotFound(w, r)
+		h.notFound(w, r)
 		return
 	}
 
@@ -332,8 +342,7 @@ func (h *handler) serveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// writeLiveEvent renders the live section and writes it as one event. It
-// reports whether the stream is still usable.
+// writeLiveEvent renders the live section and reports the stream usable.
 func (h *handler) writeLiveEvent(ctx context.Context, w io.Writer, r *http.Request, controller *http.ResponseController) bool {
 	page := view.NewLivePage(h.opts, h.tracer().Snapshot(), r)
 
@@ -348,8 +357,7 @@ func (h *handler) writeLiveEvent(ctx context.Context, w io.Writer, r *http.Reque
 	return controller.Flush() == nil
 }
 
-// writeSSE writes one server sent event, splitting the payload across the data
-// lines the protocol requires.
+// writeSSE writes one server sent event.
 func writeSSE(w io.Writer, payload string) error {
 	for line := range strings.SplitSeq(payload, "\n") {
 		if _, err := io.WriteString(w, "data: "+line+"\n"); err != nil {
@@ -360,8 +368,7 @@ func writeSSE(w io.Writer, payload string) error {
 	return err
 }
 
-// viewFunc renders one page of the front end, which is the one export each
-// view file carries.
+// viewFunc renders one page of the front end.
 type viewFunc func(ctx context.Context, w io.Writer, page view.Page) error
 
 // render writes an HTML component, reporting failures to the error handler.

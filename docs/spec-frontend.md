@@ -10,6 +10,7 @@ The dashboard is available under `Options.Path`, which defaults to `/debug/oida`
 | `/traces`     | Retained traces with filters and sorting                                                 |
 | `/live`       | Running and recently completed traces                                                    |
 | `/stats`      | Rolling statistics grouped by host and route                                             |
+| `/funnels`    | The funnel DAG of the retained sessions, with per step and per transition tables         |
 | `/trace/{id}` | One trace with its spans, attributes, errors, request details, and memory use            |
 
 The landing page helps identify which host needs attention. Selecting a host keeps the trace list and live view focused on that host.
@@ -64,11 +65,17 @@ A trace that recorded `memory_limit` shows it under Transaction, and shows what 
 
 The same readings are drawn as a memory graph after the span and log disclosures: a step line over the trace, one point per span that recorded `memory_usage`, placed where the span finished. The line holds flat between readings and steps where one was taken, so the step is the span that allocated; hovering a stretch of the line names it. A one-line legend compares memory at the start, middle, and end of the trace. The scale runs to the peak, and a `memory_limit` up to twice the peak is drawn as a dashed reference line, so a small request keeps its shape rather than flattening against a distant limit. A trace whose spans recorded no memory draws neither the graph nor the column.
 
+## Funnels
+
+The funnel view groups the funnel steps of the retained sessions and draws the transitions as a DAG. Each step shows its count, its unique sessions, and the host and route where it most often ran. Each transition shows its count, its unique sessions, and the average and median time between the two steps. The `?host=` filter narrows the graph to one domain and follows its step links, and `?format=json` or `?format=text` answers the same graph for a tool or a terminal.
+
+A step is recorded with `funnel.step` on a trace or on a `KindEvent` span. The browser library takes one from `data-oida-event` or the `oida-event` meta tag; a handler records one with `oida.Event`. An empty graph names both.
+
 ## Statistics
 
 Statistics group HTTP traces by host and routed pattern. With route patterns configured, requests such as `/users/1` and `/users/2` appear under one `GET /users/{id}` row.
 
-Each row includes count, failures, traffic share, average and maximum duration, average response bytes, average allocated bytes, and average span count. The number of rows is controlled by `Options.TopRequests`.
+Each row includes count, failures, traffic share, average and maximum duration, average response bytes, average allocated bytes, and average span count. The number of rows is controlled by `Options.TopRequests`. The `?host=` filter narrows the rows to one domain.
 
 ## JSON and plain text
 
@@ -82,6 +89,7 @@ JSON responses are specific to each view:
 | `/traces`     | `[]Trace` after filtering, sorting, and limiting |
 | `/live`       | `[]Trace` containing traces currently in flight  |
 | `/stats`      | `Stats`                                          |
+| `/funnels`    | `Funnel`                                         |
 | `/trace/{id}` | `Trace`                                          |
 
 Examples:

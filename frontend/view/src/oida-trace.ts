@@ -3,7 +3,57 @@
 (function () {
   "use strict";
 
-  var script = document.currentScript;
+  type Attributes = Record<string, unknown>;
+
+  interface OidaSpan {
+    name: string;
+    kind: string;
+    start_ms: number;
+    duration_ms: number;
+    attributes?: Attributes;
+    error?: string;
+  }
+
+  interface OidaHTTP {
+    method: string;
+    uri?: string;
+    host?: string;
+    status?: number;
+  }
+
+  interface OidaTransaction {
+    session_id: string;
+    trace_id: string;
+    span_id: string;
+    parent_id?: string;
+    tracestate: string;
+    service?: string;
+    name: string;
+    kind: string;
+    started_at: number;
+    duration_ms: number;
+    attributes: Attributes;
+    http: OidaHTTP;
+    spans: OidaSpan[];
+  }
+
+  interface OpenAction {
+    tx: OidaTransaction;
+    span: string;
+    begin: number;
+  }
+
+  interface OidaTrace {
+    recorded: OidaTransaction[] | null;
+    session: () => string;
+    traceparent: () => string;
+    action: (event: string, element?: Element) => OidaTransaction;
+    event: (name: string, from?: string) => OidaTransaction | null;
+    settle: () => void;
+    flush: () => void;
+  }
+
+  var script = document.currentScript as HTMLScriptElement | null;
   if (!script || !window.performance) {
     return;
   }
@@ -27,7 +77,7 @@
   }
 
   // hex returns the lowercase identifier W3C Trace Context fixes the length of.
-  function hex(bytes) {
+  function hex(bytes: number): string {
     var data = new Uint8Array(bytes);
     if (window.crypto && window.crypto.getRandomValues) {
       window.crypto.getRandomValues(data);
@@ -46,7 +96,7 @@
   var crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
   // ulid returns a 26 character ULID: 48 bits of the clock, 80 random.
-  function ulid() {
+  function ulid(): string {
     var data = new Uint8Array(16);
     var now = Date.now();
     for (var i = 5; i >= 0; i--) {
@@ -76,7 +126,7 @@
 
   // traceOf returns the 32 hex digits a ULID encodes, so the trace of a
   // session is the session.
-  function traceOf(id) {
+  function traceOf(id: string): string {
     var bits = "";
     for (var n = 0; n < 26; n++) {
       var value = crockford.indexOf(id.charAt(n));
@@ -90,15 +140,20 @@
     return out;
   }
 
+  interface Session {
+    id: string;
+    seen: number;
+  }
+
   // sessionID returns the live session, minting one when there is none or
   // the last activity is older than the idle window, and stamps the activity.
-  var memory = null;
-  function sessionID() {
+  var memory: Session | null = null;
+  function sessionID(): string {
     var now = Date.now();
-    var kept = memory;
+    var kept: Session | null = memory;
     try {
       var value = window.localStorage.getItem(storageKey);
-      kept = value ? JSON.parse(value) : kept;
+      kept = value ? (JSON.parse(value) as Session) : kept;
     } catch (err) {
       // Storage that is off: the session lives as long as this page.
     }
@@ -117,7 +172,7 @@
 
   // renew makes the trace, the session and the tracestate follow the live
   // session, so every transaction and every call names the one it is in.
-  function renew() {
+  function renew(): void {
     var id = sessionID();
     if (id !== session) {
       session = id;
@@ -126,14 +181,14 @@
     }
   }
 
-  function traceparent(span) {
+  function traceparent(span: string): string {
     renew();
     return "00-" + trace + "-" + span + "-01";
   }
 
-  function meta(name) {
+  function meta(name: string): string {
     var tag = document.querySelector('meta[name="' + name + '"]');
-    return tag ? tag.getAttribute("content") : "";
+    return tag ? tag.getAttribute("content") || "" : "";
   }
 
   // The server request that served this page is named by a traceparent meta
@@ -146,17 +201,17 @@
   var state = "";
   renew();
   var pageSpan = hex(8);
-  var post = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
-  var queue = [];
-  var open = null;
+  var post: typeof window.fetch | null = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
+  var queue: OidaTransaction[] = [];
+  var open: OpenAction | null = null;
   var timer = 0;
   var closed = false;
 
-  function round(value) {
+  function round(value: number): number {
     return Math.round(value * 1000) / 1000;
   }
 
-  function transaction(name, span, parent, attributes) {
+  function transaction(name: string, span: string, parent: string, attributes: Attributes): OidaTransaction {
     renew();
     return {
       session_id: session,
@@ -178,11 +233,22 @@
   // pageload turns the Navigation Timing entry into the transaction and the
   // spans the browser already measured, keeping a span only where both of its
   // ends are set: every field of that entry reads zero when it does not apply.
-  function pageload() {
-    var nav = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || null;
-    var attributes = { event: "pageload", url: location.href, title: document.title, referrer: document.referrer };
+  function pageload(): OidaTransaction {
+    var nav =
+      (performance.getEntriesByType &&
+        (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming & { activationStart?: number })) ||
+      null;
+    var attributes: Attributes = { event: "pageload", url: location.href, title: document.title, referrer: document.referrer };
     if (served) {
       attributes["served"] = served;
+    }
+    var step = meta("oida-event");
+    if (step) {
+      attributes["funnel.step"] = step;
+    }
+    var from = meta("oida-from");
+    if (from) {
+      attributes["funnel.from"] = from;
     }
     var tx = transaction("pageload " + location.pathname, pageSpan, "", attributes);
     if (!nav) {
@@ -204,20 +270,22 @@
 
     tx.started_at = Math.round(performance.timeOrigin);
     tx.duration_ms = round(nav.loadEventEnd || nav.domComplete || nav.responseEnd || performance.now());
-    [
-      ["redirect", nav.redirectStart, nav.redirectEnd],
-      ["worker", nav.workerStart, nav.fetchStart],
-      ["dns", nav.domainLookupStart, nav.domainLookupEnd],
-      ["connect", nav.connectStart, nav.connectEnd],
-      ["tls", nav.secureConnectionStart, nav.connectEnd],
-      ["request", nav.requestStart, nav.responseStart],
-      ["response", nav.responseStart, nav.responseEnd],
-      ["dom", nav.responseEnd, nav.domContentLoadedEventEnd],
-      ["interactive", nav.domContentLoadedEventEnd, nav.domComplete],
-      ["load", nav.loadEventStart, nav.loadEventEnd],
-    ].forEach(function (span) {
-      if (span[1] > 0 && span[2] >= span[1]) {
-        tx.spans.push({ name: span[0], kind: "external", start_ms: round(span[1]), duration_ms: round(span[2] - span[1]) });
+    (
+      [
+        ["redirect", nav.redirectStart, nav.redirectEnd],
+        ["worker", nav.workerStart, nav.fetchStart],
+        ["dns", nav.domainLookupStart, nav.domainLookupEnd],
+        ["connect", nav.connectStart, nav.connectEnd],
+        ["tls", nav.secureConnectionStart, nav.connectEnd],
+        ["request", nav.requestStart, nav.responseStart],
+        ["response", nav.responseStart, nav.responseEnd],
+        ["dom", nav.responseEnd, nav.domContentLoadedEventEnd],
+        ["interactive", nav.domContentLoadedEventEnd, nav.domComplete],
+        ["load", nav.loadEventStart, nav.loadEventEnd],
+      ] as [string, number, number][]
+    ).forEach(function (entry) {
+      if (entry[1] > 0 && entry[2] >= entry[1]) {
+        tx.spans.push({ name: entry[0], kind: "external", start_ms: round(entry[1]), duration_ms: round(entry[2] - entry[1]) });
       }
     });
     return tx;
@@ -225,8 +293,8 @@
 
   // identify returns what names the element: the event, its label or text, its
   // href, id, class, name and type, and every data- attribute it carries.
-  function identify(element, event) {
-    var attributes = { event: event };
+  function identify(element: Element | null, event: string): Attributes {
+    var attributes: Attributes = { event: event };
     if (!element || !element.getAttribute) {
       return attributes;
     }
@@ -246,28 +314,40 @@
         attributes[own[i].name] = own[i].value;
       }
     }
+    var step = element.getAttribute("data-oida-event");
+    if (step) {
+      attributes["funnel.step"] = step;
+    }
+    var from = element.getAttribute("data-oida-from");
+    if (from) {
+      attributes["funnel.from"] = from;
+    }
     return attributes;
   }
 
-  function text(element) {
+  function text(element: Element): string {
     var value = (element.textContent || "").replace(/\s+/g, " ").trim();
     return value.length > 80 ? value.slice(0, 80) : value;
   }
 
   // actionable walks up to the element a reader would say was acted on, so a
   // click on the span inside a button names the button.
-  function actionable(target) {
-    var selector = "a,button,summary,label,input,select,textarea,[role=button],[data-oida]";
-    return target && target.closest ? target.closest(selector) || target : target;
+  function actionable(target: EventTarget | null): Element | null {
+    var selector = "a,button,summary,label,input,select,textarea,[role=button],[data-oida],[data-oida-event]";
+    var element = target as Element | null;
+    if (!element || !element.closest) {
+      return element;
+    }
+    return element.closest(selector) || element;
   }
 
-  function tagOf(element) {
+  function tagOf(element: Element | null): string {
     return element && element.tagName ? element.tagName.toLowerCase() : "document";
   }
 
   // start opens an action below the pageload's span and settles the one before
   // it, minting the span here so the action's calls carry it at once.
-  function start(event, element) {
+  function start(event: string, element: Element | null): OpenAction {
     settle();
     var span = hex(8);
     open = { tx: transaction(tagOf(element) + " event=" + event, span, pageSpan, identify(element, event)), span: span, begin: performance.now() };
@@ -277,14 +357,14 @@
 
   // schedule settles the open action after the idle period, so a click that
   // fires three calls stays one transaction.
-  function schedule() {
+  function schedule(): void {
     window.clearTimeout(timer);
     timer = window.setTimeout(settle, idle);
   }
 
   // settle closes the open action, posting it unless the caller is holding
   // the queue for a beacon of its own.
-  function settle(hold) {
+  function settle(hold?: boolean): void {
     window.clearTimeout(timer);
     if (!open) {
       return;
@@ -297,13 +377,31 @@
     }
   }
 
+  // event posts a funnel step of the session under the pageload's span.
+  function event(name: string, from?: string): OidaTransaction | null {
+    name = String(name || "").trim();
+    if (!name) {
+      return null;
+    }
+    renew();
+    settle();
+    var tx = transaction("event " + name, hex(8), pageSpan, { "funnel.step": name });
+    tx.kind = "event";
+    if (from) {
+      tx.attributes["funnel.from"] = String(from).trim();
+    }
+    queue.push(tx);
+    flush(false);
+    return tx;
+  }
+
   // current returns the span a call made now belongs to.
-  function current() {
+  function current(): string {
     return open ? open.span : pageSpan;
   }
 
   // record puts a call on the action that was open when it started.
-  function record(name, span, begin, attributes, error) {
+  function record(name: string, span: string, begin: number, attributes: Attributes, error?: string): void {
     if (!open || open.span !== span) {
       return;
     }
@@ -321,12 +419,12 @@
   // flush posts what is queued: a beacon from a closing page, which outlives
   // the document, and a keepalive fetch everywhere else, whose receipt says
   // what the recorder made of each transaction.
-  function flush(closing) {
+  function flush(closingPage: boolean): void {
     if (queue.length === 0) {
       return;
     }
     var body = JSON.stringify({ transactions: queue.splice(0, queue.length) });
-    if (closing && navigator.sendBeacon) {
+    if (closingPage && navigator.sendBeacon) {
       navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain;charset=UTF-8" }));
       return;
     }
@@ -338,8 +436,9 @@
         return response.ok ? response.json() : null;
       })
       .then(function (receipt) {
-        if (receipt && receipt.transactions) {
-          window.oidaTrace.recorded = receipt.transactions;
+        var transactions = receipt && (receipt as { transactions?: OidaTransaction[] }).transactions;
+        if (transactions) {
+          (window as unknown as { oidaTrace: OidaTrace }).oidaTrace.recorded = transactions;
         }
       })
       .catch(function () {
@@ -348,9 +447,10 @@
   }
 
   // url parses a request target against this page, null for one that will not.
-  function url(value) {
+  function url(value: unknown): URL | null {
     try {
-      return new URL(value && value.url ? value.url : String(value), location.href);
+      var requested = value && typeof value === "object" && "url" in value ? (value as { url?: string }).url : String(value);
+      return new URL(requested || "", location.href);
     } catch (err) {
       return null;
     }
@@ -358,50 +458,61 @@
 
   // traced reports whether a call is one to name: same origin, and not the
   // collect route itself.
-  function traced(target) {
+  function traced(target: URL | null): target is URL {
     return !!target && target.origin === location.origin && target.href.indexOf(endpoint) !== 0 && target.pathname.indexOf(endpoint) !== 0;
   }
 
   // headers returns the init of a fetch with the traceparent added, leaving
   // whatever the caller passed in place.
-  function headers(input, init, span) {
-    var given = (init && init.headers) || (input && input.headers) || {};
-    var next = {};
+  function headers(input: RequestInfo | URL, init: RequestInit | undefined, span: string): RequestInit {
+    var given: HeadersInit = (init && init.headers) || ((input as Request).headers as HeadersInit) || {};
+    var next: RequestInit = {};
     for (var key in init || {}) {
-      next[key] = init[key];
+      (next as unknown as Record<string, unknown>)[key] = (init as unknown as Record<string, unknown>)[key];
     }
     if (typeof Headers === "function") {
-      next.headers = new Headers(given);
-      next.headers.set("traceparent", traceparent(span));
-      next.headers.set("tracestate", state);
+      var merged = new Headers(given);
+      merged.set("traceparent", traceparent(span));
+      merged.set("tracestate", state);
+      next.headers = merged;
       return next;
     }
-    next.headers = Object.assign({}, given);
-    next.headers["traceparent"] = traceparent(span);
-    next.headers["tracestate"] = state;
+    var fallback = Object.assign({}, given) as Record<string, string>;
+    fallback["traceparent"] = traceparent(span);
+    fallback["tracestate"] = state;
+    next.headers = fallback;
     return next;
+  }
+
+  interface XHRCall {
+    method: string;
+    url: URL | null;
+    span?: string;
+    begin?: number;
   }
 
   // patch wraps fetch and XMLHttpRequest, so a same-origin call made while an
   // action is open carries its traceparent and lands on it as a span; a
   // cross-origin one needs the header in the other server's CORS allow list,
   // which is not this library's to arrange.
-  function patch() {
+  function patch(): void {
     if (post) {
-      window.fetch = function (input, init) {
+      var original = post;
+      window.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
         var target = url(input);
         if (!traced(target)) {
-          return post(input, init);
+          return original(input, init);
         }
+        var path = target.pathname;
         var span = current();
         var begin = performance.now();
-        return post(input, headers(input, init, span)).then(
+        return original(input, headers(input, init, span)).then(
           function (response) {
-            record("fetch " + target.pathname, span, begin, { status: response.status });
+            record("fetch " + path, span, begin, { status: response.status });
             return response;
           },
           function (err) {
-            record("fetch " + target.pathname, span, begin, {}, String(err));
+            record("fetch " + path, span, begin, {}, String(err));
             throw err;
           },
         );
@@ -413,30 +524,31 @@
     var prototype = window.XMLHttpRequest.prototype;
     var openNative = prototype.open;
     var sendNative = prototype.send;
-    prototype.open = function (method, target) {
-      this.oidaCall = { method: String(method), url: url(target) };
-      return openNative.apply(this, arguments);
-    };
-    prototype.send = function () {
-      var call = this.oidaCall;
+    prototype.open = function (this: XMLHttpRequest, method: string, target: string | URL) {
+      (this as unknown as { oidaCall?: XHRCall }).oidaCall = { method: String(method), url: url(target) };
+      return openNative.apply(this, arguments as unknown as Parameters<XMLHttpRequest["open"]>);
+    } as typeof prototype.open;
+    prototype.send = function (this: XMLHttpRequest) {
+      var call = (this as unknown as { oidaCall?: XHRCall }).oidaCall;
       if (call && traced(call.url)) {
-        call.span = current();
-        call.begin = performance.now();
-        this.setRequestHeader("traceparent", traceparent(call.span));
+        var name = call.method + " " + call.url.pathname;
+        var span = current();
+        var begin = performance.now();
+        this.setRequestHeader("traceparent", traceparent(span));
         this.setRequestHeader("tracestate", state);
-        this.addEventListener("loadend", function () {
-          record(call.method + " " + call.url.pathname, call.span, call.begin, { status: this.status });
+        this.addEventListener("loadend", function (this: XMLHttpRequest) {
+          record(name, span, begin, { status: this.status });
         });
       }
-      return sendNative.apply(this, arguments);
-    };
+      return sendNative.apply(this, arguments as unknown as Parameters<XMLHttpRequest["send"]>);
+    } as typeof prototype.send;
   }
 
   // route records a change of address the browser made without a request: a
   // fragment or a history entry of a single page app. It is a transaction of
   // the session, posted like any other, since no server will see it.
   var last = location.href;
-  function route(event) {
+  function route(event: string): void {
     if (location.href === last) {
       return;
     }
@@ -454,10 +566,10 @@
     flush(false);
   }
 
-  window.oidaTrace = {
+  (window as unknown as { oidaTrace: OidaTrace }).oidaTrace = {
     // session is the ULID every transaction of this visit is grouped by; its
     // 128 bits are the trace of every traceparent the page sends.
-    session: function () {
+    session: function (): string {
       renew();
       return session;
     },
@@ -466,22 +578,27 @@
     recorded: null,
 
     // traceparent is the header a call made now should carry.
-    traceparent: function () {
+    traceparent: function (): string {
       return traceparent(current());
     },
 
     // action opens a transaction for work the delegated listeners cannot see.
-    action: function (event, element) {
+    action: function (event: string, element?: Element): OidaTransaction {
       return start(event, element || document.body).tx;
     },
 
+    // event posts a funnel step in the current session.
+    event: function (name: string, from?: string): OidaTransaction | null {
+      return event(name, from);
+    },
+
     // settle closes the open action, which the idle period does on its own.
-    settle: function () {
+    settle: function (): void {
       settle(false);
     },
 
     // flush posts what is queued.
-    flush: function () {
+    flush: function (): void {
       flush(false);
     },
   };
@@ -497,12 +614,12 @@
     route("popstate");
   });
   ["pushState", "replaceState"].forEach(function (name) {
-    var native = window.history && window.history[name];
+    var native = window.history && (window.history as unknown as Record<string, History["pushState"]>)[name];
     if (!native) {
       return;
     }
-    window.history[name] = function () {
-      var result = native.apply(this, arguments);
+    (window.history as unknown as Record<string, History["pushState"]>)[name] = function () {
+      var result = native.apply(this, arguments as unknown as Parameters<History["pushState"]>);
       route(name);
       return result;
     };
@@ -513,7 +630,7 @@
   // an action.
   document.addEventListener(
     "click",
-    function (event) {
+    function (event: MouseEvent) {
       var element = actionable(event.target);
       start("click", element);
     },
@@ -522,8 +639,8 @@
 
   document.addEventListener(
     "submit",
-    function (event) {
-      start("submit", event.target);
+    function (event: Event) {
+      start("submit", event.target as Element | null);
     },
     true,
   );
@@ -531,10 +648,11 @@
   // A dialog opened with showModal() fires no event at all, so the open
   // attribute is watched rather than listened for.
   if (window.MutationObserver) {
-    new window.MutationObserver(function (records) {
+    new window.MutationObserver(function (records: MutationRecord[]) {
       records.forEach(function (change) {
-        if (/^(dialog|details)$/.test(tagOf(change.target))) {
-          start(change.target.hasAttribute("open") ? "open" : "close", change.target);
+        var target = change.target as Element;
+        if (/^(dialog|details)$/.test(tagOf(target))) {
+          start(target.hasAttribute("open") ? "open" : "close", target);
         }
       });
     }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
@@ -542,7 +660,7 @@
 
   // The pageload is queued a tick after the load event, so loadEventEnd is a
   // number rather than the zero it reads while that event runs.
-  function queuePageload() {
+  function queuePageload(): void {
     window.setTimeout(function () {
       queue.unshift(pageload());
       flush(false);
@@ -553,7 +671,7 @@
   // observes, with pagehide behind it for browsers reporting no visibility.
   // unload is never used: a listener on it makes the page ineligible for the
   // back/forward cache, and mobile browsers never fire it.
-  function closing(reason) {
+  function closing(reason: string): void {
     // visibilitychange and pagehide both fire as a page is torn down, and
     // the page went away once.
     if (closed) {
@@ -586,7 +704,7 @@
     closed = false;
   });
 
-  window.addEventListener("pagehide", function (event) {
+  window.addEventListener("pagehide", function (event: PageTransitionEvent) {
     closing(event && event.persisted ? "cached" : "pagehide");
   });
 })();
