@@ -35,30 +35,6 @@ func TestFunnelsURL(t *testing.T) {
 	}
 }
 
-// TestFunnelNodeBox records one drawn step.
-func TestFunnelNodeBox(t *testing.T) {
-	box := FunnelNodeBox{Node: model.FunnelNode{Name: "article:read"}, Width: 10, Height: 4}
-	if box.Node.Name != "article:read" || box.Width != 10 || box.Height != 4 {
-		t.Fatalf("unexpected box: %+v", box)
-	}
-}
-
-// TestFunnelEdgePath records one drawn transition.
-func TestFunnelEdgePath(t *testing.T) {
-	edge := FunnelEdgePath{Edge: model.FunnelEdge{From: "a", To: "b"}, Path: "M0 0", Stroke: 2}
-	if edge.Edge.From != "a" || edge.Path != "M0 0" || edge.Stroke != 2 {
-		t.Fatalf("unexpected edge: %+v", edge)
-	}
-}
-
-// TestFunnelGraph records the size of an empty graph.
-func TestFunnelGraph(t *testing.T) {
-	graph := FunnelGraph{}
-	if graph.Width != 0 || graph.Height != 0 {
-		t.Fatalf("unexpected graph: %+v", graph)
-	}
-}
-
 // TestNewFunnelGraph places each step in its own column.
 func TestNewFunnelGraph(t *testing.T) {
 	graph := NewFunnelGraph(testFunnel())
@@ -78,7 +54,33 @@ func TestNewFunnelGraph(t *testing.T) {
 	}
 }
 
-// TestFunnelDepthsCycle places a cycle past the reached nodes.
+// TestNewFunnelGraphCycle lays a cycle out left to right and arcs the return
+// edge above the boxes instead of overlapping them.
+func TestNewFunnelGraphCycle(t *testing.T) {
+	funnel := model.Funnel{
+		Steps: []model.FunnelNode{
+			{Name: "loop:a", Count: 2, Sessions: 1},
+			{Name: "loop:b", Count: 1, Sessions: 1},
+		},
+		Edges: []model.FunnelEdge{
+			{From: "loop:a", To: "loop:b", Count: 1, Sessions: 1},
+			{From: "loop:b", To: "loop:a", Count: 1, Sessions: 1},
+		},
+	}
+	graph := NewFunnelGraph(funnel)
+	if len(graph.Nodes) != 2 || len(graph.Edges) != 2 {
+		t.Fatalf("unexpected graph: %+v", graph)
+	}
+	if graph.Nodes[0].X >= graph.Nodes[1].X {
+		t.Fatalf("a cycle stayed in one column: %+v", graph.Nodes)
+	}
+	back := graph.Edges[1]
+	if strings.Contains(back.Path, "C") == false || back.Path == graph.Edges[0].Path {
+		t.Fatalf("the back edge was not routed apart: %+v", graph.Edges)
+	}
+}
+
+// TestFunnelDepthsCycle assigns each step a following column.
 func TestFunnelDepthsCycle(t *testing.T) {
 	funnel := model.Funnel{
 		Steps: []model.FunnelNode{
@@ -96,13 +98,26 @@ func TestFunnelDepthsCycle(t *testing.T) {
 	}
 
 	depths := funnelDepths(funnel)
-	if depths["root"] != 0 {
-		t.Fatalf("the root sat in column %d", depths["root"])
+	if depths["root"] != 0 || depths["a"] != 1 || depths["b"] != 2 || depths["c"] != 2 {
+		t.Fatalf("unexpected depths: %+v", depths)
 	}
-	for _, name := range []string{"a", "b", "c"} {
-		if depths[name] != 1 {
-			t.Fatalf("%s sat in column %d", name, depths[name])
-		}
+}
+
+// TestFunnelDepthsPureCycle starts the cycle in column zero.
+func TestFunnelDepthsPureCycle(t *testing.T) {
+	funnel := model.Funnel{
+		Steps: []model.FunnelNode{
+			{Name: "a"},
+			{Name: "b"},
+		},
+		Edges: []model.FunnelEdge{
+			{From: "a", To: "b"},
+			{From: "b", To: "a"},
+		},
+	}
+	depths := funnelDepths(funnel)
+	if depths["a"] != 0 || depths["b"] != 1 {
+		t.Fatalf("unexpected depths: %+v", depths)
 	}
 }
 
@@ -120,6 +135,28 @@ func TestFunnels(t *testing.T) {
 	}
 }
 
+// TestFunnelsLongLabels truncates the drawn labels and keeps the full text
+// in the tooltip.
+func TestFunnelsLongLabels(t *testing.T) {
+	long := strings.Repeat("very:long:step:name:", 4)
+	funnel := model.Funnel{
+		Sessions: 1,
+		Steps:    []model.FunnelNode{{Name: long, Route: strings.Repeat("/route", 12), Count: 1, Sessions: 1}},
+	}
+	var buffer bytes.Buffer
+	page := Page{Path: "/debug/oida", Snapshot: model.Snapshot{Service: "test"}}
+	if err := Funnels(context.Background(), &buffer, page, funnel); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := buffer.String()
+	if !strings.Contains(body, long) {
+		t.Fatalf("the full step name is missing from the title")
+	}
+	if !strings.Contains(body, "…") {
+		t.Fatalf("the drawn step name was not truncated")
+	}
+}
+
 // TestFunnelsText renders the graph as plain text.
 func TestFunnelsText(t *testing.T) {
 	var buffer bytes.Buffer
@@ -129,5 +166,28 @@ func TestFunnelsText(t *testing.T) {
 		if !strings.Contains(buffer.String(), want) {
 			t.Fatalf("the text is missing %q", want)
 		}
+	}
+}
+
+// TestFunnelsTextEmpty names the ways to record a step.
+func TestFunnelsTextEmpty(t *testing.T) {
+	var buffer bytes.Buffer
+	page := Page{Snapshot: model.Snapshot{Service: "test"}}
+	FunnelsText(&buffer, page, model.Funnel{})
+	if !strings.Contains(buffer.String(), "No funnel steps recorded.") {
+		t.Fatalf("the empty text is missing: %s", buffer.String())
+	}
+}
+
+// TestTruncateRuns truncates on rune boundaries.
+func TestTruncateRuns(t *testing.T) {
+	if got, want := truncate("čšž:checkout", 5), "čšž:…"; got != want {
+		t.Fatalf("truncate = %q, want %q", got, want)
+	}
+	if got := truncate("abc", 0); got != "" {
+		t.Fatalf("truncate width 0 = %q", got)
+	}
+	if got := truncate("abc", 1); got != "a" {
+		t.Fatalf("truncate width 1 = %q", got)
 	}
 }

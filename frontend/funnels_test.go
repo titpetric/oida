@@ -128,3 +128,68 @@ func TestFunnelsEmpty(t *testing.T) {
 		t.Fatalf("unexpected empty state: %s", body)
 	}
 }
+
+// TestFunnelsHostFilter narrows JSON, HTML and text to one host and keeps the
+// host filter on the page's own links.
+func TestFunnelsHostFilter(t *testing.T) {
+	tracer, clock := newTestTracer(t, func(o *oida.Options) { o.Collect = true })
+	base := clock.Now().UnixMilli() - 5000
+	record := func(session, host string, offset int64, steps ...string) {
+		t.Helper()
+		for i, step := range steps {
+			attrs := oida.Attributes{model.AttrFunnelStep: step}
+			_, err := tracer.Record(context.Background(), oida.Transaction{
+				SessionID:  session,
+				Name:       "pageload " + step,
+				StartedAt:  float64(base + offset + int64(i)*10),
+				Duration:   10,
+				Attributes: attrs,
+				HTTP:       &model.HTTPInfo{Method: "GET", URI: "/" + step, Host: host},
+			})
+			if err != nil {
+				t.Fatalf("record %s: %v", step, err)
+			}
+		}
+	}
+	record("01ARZ3NDEKTSV4RRFFQ69G5FAV", "example.com", 0, "article:read", "user:login")
+	record("01ARZ3NDEKTSV4RRFFQ69G5FAW", "example.com", 1000, "article:read", "user:login")
+	record("01ARZ3NDEKTSV4RRFFQ69G5FAX", "other.example", 2000, "checkout:only")
+	server := httptest.NewServer(tracer)
+	defer server.Close()
+
+	response, err := server.Client().Get(server.URL + oida.DefaultPath + "/funnels?format=json&host=example.com")
+	if err != nil {
+		t.Fatalf("get json: %v", err)
+	}
+	defer response.Body.Close()
+	var funnel model.Funnel
+	if err := json.NewDecoder(response.Body).Decode(&funnel); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if funnel.Sessions != 2 || len(funnel.Steps) != 2 || len(funnel.Edges) != 1 || funnel.Edges[0].Sessions != 2 {
+		t.Fatalf("unexpected filtered graph: %+v", funnel)
+	}
+
+	html, err := server.Client().Get(server.URL + oida.DefaultPath + "/funnels?host=example.com")
+	if err != nil {
+		t.Fatalf("get html: %v", err)
+	}
+	body := readFunnelBody(t, html)
+	html.Body.Close()
+	if strings.Contains(body, "checkout:only") {
+		t.Fatalf("the host filter leaked another host: %s", body)
+	}
+	if !strings.Contains(body, "/funnels?host=example.com") {
+		t.Fatalf("the filtered page lost its host links")
+	}
+
+	text, err := server.Client().Get(server.URL + oida.DefaultPath + "/funnels?format=text&host=other.example")
+	if err != nil {
+		t.Fatalf("get text: %v", err)
+	}
+	body = readFunnelBody(t, text)
+	text.Body.Close()
+	if !strings.Contains(body, "checkout:only") || strings.Contains(body, "article:read") {
+		t.Fatalf("unexpected filtered text: %s", body)
+	}
+}

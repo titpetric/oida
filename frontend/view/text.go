@@ -191,13 +191,18 @@ func writeDetailText(w io.Writer, page Page) {
 	fmt.Fprintln(w, "Memory deltas are process wide and overlap when traces run concurrently.")
 }
 
-// truncate shortens a value to width, marking the cut with an ellipsis.
+// truncate shortens a value to width characters, marking the cut with an
+// ellipsis. Width counts runes so a UTF-8 name is never cut mid-character.
 func truncate(value string, width int) string {
-	if len(value) <= width {
+	if width <= 0 {
+		return ""
+	}
+	runes := []rune(value)
+	if len(runes) <= width {
 		return value
 	}
-	if width <= 1 {
-		return value[:width]
+	if width == 1 {
+		return string(runes[:1])
 	}
-	return value[:width-1] + "…"
+	return string(runes[:width-1]) + "…"
 }

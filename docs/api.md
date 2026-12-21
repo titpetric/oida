@@ -602,7 +602,7 @@ func Environ(ctx context.Context) []string
 
 ### `Event`
 
-`Event` records a funnel step on the trace in ctx.
+`Event` records a funnel step as a KindEvent span on the trace in ctx. Each call adds a step; a finished trace or a span over the trace limit records nothing and returns nil.
 
 ```go
 func Event(ctx context.Context, name string, from ...string) *Span

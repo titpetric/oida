@@ -98,7 +98,7 @@ For work the delegated listeners cannot see, call the API:
 window.oidaTrace.event("user:login", "article:read");
 ```
 
-The call posts an `event` transaction in the current session under the pageload. The server records the same step with `oida.Event`, so a handler can mark a funnel step without a browser.
+The call posts an `event` transaction in the current session under the pageload, and the collect route stores it with the same funnel attributes. A server handler can record a step without a browser with `oida.Event(ctx, "user:login", "article:read")`.
 
 ## Settings
 

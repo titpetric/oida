@@ -2,6 +2,7 @@ package oida
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -28,16 +29,14 @@ func TestEvent(t *testing.T) {
 	}
 
 	tracer.Finish(trace)
-	if value, ok := trace.Attributes[AttrFunnelStep]; !ok || value != "user:login" {
-		t.Fatalf("unexpected trace attributes: %+v", trace.Attributes)
-	}
-	if value, ok := trace.Attributes[AttrFunnelFrom]; !ok || value != "article:read" {
-		t.Fatalf("unexpected trace attributes: %+v", trace.Attributes)
+	if _, ok := trace.Attributes[AttrFunnelStep]; ok {
+		t.Fatalf("Event wrote a step onto the trace: %+v", trace.Attributes)
 	}
 }
 
-// TestEventKeepsFirstStep leaves the trace's step and origin alone once set.
-func TestEventKeepsFirstStep(t *testing.T) {
+// TestEventKeepsEveryStep records each call as its own event span, and
+// BuildFunnel turns them into ordered steps.
+func TestEventKeepsEveryStep(t *testing.T) {
 	tracer, _ := newTestTracer(t, nil)
 	ctx, trace, err := tracer.StartTrace(context.Background(), "request")
 	if err != nil {
@@ -45,42 +44,67 @@ func TestEventKeepsFirstStep(t *testing.T) {
 	}
 
 	Event(ctx, "cart:view")
-	Event(ctx, "cart:pay", "cart:items")
+	Event(ctx, "cart:pay", "cart:view")
+	Event(ctx, "cart:done")
 	tracer.Finish(trace)
 
-	if value, ok := trace.Attributes[AttrFunnelStep]; !ok || value != "cart:view" {
-		t.Fatalf("unexpected trace step: %+v", trace.Attributes)
+	events := 0
+	for _, span := range trace.Spans {
+		if span != nil && span.Kind == KindEvent {
+			events++
+		}
 	}
-	if value, ok := trace.Attributes[AttrFunnelFrom]; ok {
-		t.Fatalf("a later event wrote a predecessor onto the trace: %q", value)
+	if events != 3 {
+		t.Fatalf("recorded %d event spans, want 3", events)
 	}
-}
-
-// TestFunnel records the graph types of the public API.
-func TestFunnel(t *testing.T) {
-	funnel := Funnel{
-		Sessions: 1,
-		Steps:    []FunnelNode{{Name: "article:read", Count: 1}},
-		Edges:    []FunnelEdge{{From: "article:read", To: "user:login"}},
-	}
-	if funnel.Sessions != 1 || len(funnel.Steps) != 1 || len(funnel.Edges) != 1 {
+	funnel := BuildFunnel(tracer.Traces())
+	if len(funnel.Steps) != 3 || len(funnel.Edges) != 2 {
 		t.Fatalf("unexpected funnel: %+v", funnel)
 	}
-}
-
-// TestFunnelNode records one step of the public API.
-func TestFunnelNode(t *testing.T) {
-	node := FunnelNode{Name: "article:read", Count: 1}
-	if node.Name != "article:read" || node.Count != 1 {
-		t.Fatalf("unexpected node: %+v", node)
+	edges := map[string]bool{}
+	for _, edge := range funnel.Edges {
+		edges[edge.From+"->"+edge.To] = true
+	}
+	for _, want := range []string{"cart:view->cart:pay", "cart:pay->cart:done"} {
+		if !edges[want] {
+			t.Fatalf("missing transition %q in %+v", want, funnel.Edges)
+		}
 	}
 }
 
-// TestFunnelEdge records one transition of the public API.
-func TestFunnelEdge(t *testing.T) {
-	edge := FunnelEdge{From: "article:read", To: "user:login"}
-	if edge.From != "article:read" || edge.To != "user:login" {
-		t.Fatalf("unexpected edge: %+v", edge)
+// TestEventFinishedTrace records nothing after a trace has finished.
+func TestEventFinishedTrace(t *testing.T) {
+	tracer, _ := newTestTracer(t, nil)
+	ctx, trace, err := tracer.StartTrace(context.Background(), "request")
+	if err != nil {
+		t.Fatalf("start trace: %v", err)
+	}
+	tracer.Finish(trace)
+	spans := len(trace.Spans)
+	if span := Event(ctx, "late:step"); span != nil {
+		t.Fatalf("a finished trace recorded %+v", span)
+	}
+	if len(trace.Spans) != spans {
+		t.Fatalf("a finished trace gained a span")
+	}
+	if _, ok := trace.Attributes[AttrFunnelStep]; ok {
+		t.Fatalf("a finished trace gained an attribute: %+v", trace.Attributes)
+	}
+}
+
+// TestEventRejectsOverlongStep records no step name past the transaction limit.
+func TestEventRejectsOverlongStep(t *testing.T) {
+	tracer, _ := newTestTracer(t, nil)
+	ctx, trace, err := tracer.StartTrace(context.Background(), "request")
+	if err != nil {
+		t.Fatalf("start trace: %v", err)
+	}
+	if span := Event(ctx, strings.Repeat("x", maxEventName+1)); span != nil {
+		t.Fatalf("an overlong step recorded %+v", span)
+	}
+	tracer.Finish(trace)
+	if _, ok := trace.Attributes[AttrFunnelStep]; ok {
+		t.Fatalf("an overlong step reached the trace")
 	}
 }
 

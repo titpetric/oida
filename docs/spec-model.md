@@ -97,7 +97,7 @@ const (
 
 `memory_limit` is the ceiling the transaction ran under. `memory_usage` is the memory in use when a span or a trace finished, so the readings across the spans of a trace are the memory curve of the request, and the span where the curve steps is the span that allocated. A runtime that charges allocations to the request, such as an interpreter, reports both; the Go runtime reports neither, because there the heap belongs to the process. `MemoryUse` covers what Go can say.
 
-`funnel.step` names the funnel step a transaction recorded, such as `article:read`. `funnel.from` names its explicit predecessor, such as `article:read` on a `user:login` click. Both live on the trace and on the `KindEvent` span. A step with no predecessor takes the previous distinct step of the session.
+`funnel.step` names the funnel step a transaction recorded, such as `article:read`. `funnel.from` names its explicit predecessor, such as `article:read` on a `user:login` click. A browser transaction carries them on its trace; a server handler records them on a `KindEvent` span. Every `KindEvent` span is a step, and a trace with no event spans contributes the step on its own trace attributes. A step with no predecessor takes the previous distinct step of the session.
 
 `Attributes.Int64(key)` reads a numeric value as an integer whatever type it arrived as, so a number that came back through JSON as a float, or over a wire as a decimal string, still reads as one. It reports false for a missing key and for a value that is not a number. `IsBytes(key)` reports whether a key holds a size in bytes.
 
@@ -292,9 +292,9 @@ type FunnelEdge struct {
 	To              string        `json:"to"`
 	Count           uint64        `json:"count"`
 	Sessions        uint64        `json:"sessions"`
-	AverageDuration time.Duration `json:"average_transition_ns"`
-	MedianDuration  time.Duration `json:"median_transition_ns"`
+	AverageDuration time.Duration `json:"average_duration_ns"`
+	MedianDuration  time.Duration `json:"median_duration_ns"`
 }
 ```
 
-A trace contributes one step: `funnel.step` on the trace, or on its first `KindEvent` span. Adjacent repeats collapse. An edge runs from `funnel.from` when recorded and from the previous step otherwise. An aggregate graph leaves `Session` empty; a graph from `Funnels` names the session it was built from. Node counts, session counts and transition durations cover the retained window only.
+Every `KindEvent` span contributes a step in `StartedAt` order; a trace with no event spans contributes one step from its trace `funnel.step`. Adjacent repeats collapse. An edge runs from `funnel.from` when recorded and from the previous step otherwise; an edge whose predecessor the window never recorded is dropped. An aggregate graph leaves `Session` empty; a graph from `Funnels` names the session it was built from. Node counts, session counts and transition durations cover the retained window only, and funnel names are trimmed and limited to the transaction name length.

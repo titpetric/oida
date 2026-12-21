@@ -380,14 +380,13 @@ test("a second pageload joins the same session and trace", () => {
 });
 
 test("a session idle past the window is replaced", () => {
-  const first = loaded();
-  const firstTx = tx(first, 0);
+  const previous = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
   const stale = loaded({
-    local: { "oida.session": JSON.stringify({ id: firstTx.session_id, seen: Date.now() - 31 * 60 * 1000 }) },
+    local: { "oida.session": JSON.stringify({ id: previous, seen: Date.now() - 31 * 60 * 1000 }) },
   });
   const staleTx = tx(stale, 0);
   assert.match(staleTx.session_id, /^[0-9A-HJKMNP-TV-Z]{26}$/);
-  assert.notEqual(staleTx.session_id, firstTx.session_id);
+  assert.notEqual(staleTx.session_id, previous);
 });
 
 test("an idle window of 0 never expires the session", () => {
@@ -490,6 +489,26 @@ test("a click with data-oida-event names its step and predecessor", () => {
   assert.equal(loginTx.attributes["funnel.from"], "article:read");
 });
 
+test("funnel names are trimmed and overlong names are dropped", () => {
+  const trimmed = loaded({ meta: { "oida-event": " article:read ", "oida-from": " landing " } });
+  assert.equal(tx(trimmed, 0).attributes["funnel.step"], "article:read");
+  assert.equal(tx(trimmed, 0).attributes["funnel.from"], "landing");
+
+  const long = "x".repeat(257);
+  const dropped = loaded({ meta: { "oida-event": long, "oida-from": long } });
+  assert.equal("funnel.step" in tx(dropped, 0).attributes, false);
+  assert.equal("funnel.from" in tx(dropped, 0).attributes, false);
+
+  const click = loaded();
+  click.fire("document", "click", {
+    target: element("a", { href: "/login", "data-oida-event": "  ", "data-oida-from": " " }, "Sign in"),
+  });
+  click.advance(10);
+  click.tick();
+  assert.equal("funnel.step" in tx(click, 1).attributes, false);
+  assert.equal("funnel.from" in tx(click, 1).attributes, false);
+});
+
 test("oidaTrace.event posts an event in the session under the pageload", () => {
   const funnel = loaded({ meta: { "oida-event": "article:read" } });
   const custom = funnel.sandbox.window.oidaTrace.event("user:login", "article:read");
@@ -504,6 +523,18 @@ test("oidaTrace.event posts an event in the session under the pageload", () => {
   assert.equal(customTx.trace_id, pageTx.trace_id);
   assert.equal(customTx.parent_id, pageTx.span_id);
   assert.equal(custom && custom.kind, "event");
+  assert.equal(funnel.sandbox.window.oidaTrace.event(" ", "article:read"), null);
+  assert.equal(funnel.sandbox.window.oidaTrace.event("x".repeat(257)), null);
+});
+
+test("oidaTrace.event trims and drops empty predecessors", () => {
+  const funnel = loaded();
+  const custom = funnel.sandbox.window.oidaTrace.event(" user:login ", "  ");
+  funnel.tick();
+  const eventTx = tx(funnel, 1);
+  assert.equal(eventTx.attributes["funnel.step"], "user:login");
+  assert.equal("funnel.from" in eventTx.attributes, false);
+  assert.equal(custom && custom.attributes["funnel.from"], undefined);
 });
 
 // Calls.

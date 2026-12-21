@@ -211,6 +211,14 @@
     return Math.round(value * 1000) / 1000;
   }
 
+  // funnelName trims a funnel step or predecessor and drops an empty or
+  // overlong value, matching the server's transaction name limit.
+  var maxFunnelName = 256;
+  function funnelName(value: string | null): string {
+    var name = String(value || "").trim();
+    return name.length > maxFunnelName ? "" : name;
+  }
+
   function transaction(name: string, span: string, parent: string, attributes: Attributes): OidaTransaction {
     renew();
     return {
@@ -242,11 +250,11 @@
     if (served) {
       attributes["served"] = served;
     }
-    var step = meta("oida-event");
+    var step = funnelName(meta("oida-event"));
     if (step) {
       attributes["funnel.step"] = step;
     }
-    var from = meta("oida-from");
+    var from = funnelName(meta("oida-from"));
     if (from) {
       attributes["funnel.from"] = from;
     }
@@ -314,11 +322,11 @@
         attributes[own[i].name] = own[i].value;
       }
     }
-    var step = element.getAttribute("data-oida-event");
+    var step = funnelName(element.getAttribute("data-oida-event"));
     if (step) {
       attributes["funnel.step"] = step;
     }
-    var from = element.getAttribute("data-oida-from");
+    var from = funnelName(element.getAttribute("data-oida-from"));
     if (from) {
       attributes["funnel.from"] = from;
     }
@@ -379,7 +387,7 @@
 
   // event posts a funnel step of the session under the pageload's span.
   function event(name: string, from?: string): OidaTransaction | null {
-    name = String(name || "").trim();
+    name = funnelName(name);
     if (!name) {
       return null;
     }
@@ -387,8 +395,9 @@
     settle();
     var tx = transaction("event " + name, hex(8), pageSpan, { "funnel.step": name });
     tx.kind = "event";
-    if (from) {
-      tx.attributes["funnel.from"] = String(from).trim();
+    var predecessor = funnelName(from || "");
+    if (predecessor) {
+      tx.attributes["funnel.from"] = predecessor;
     }
     queue.push(tx);
     flush(false);

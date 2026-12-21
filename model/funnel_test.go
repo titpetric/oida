@@ -1,6 +1,8 @@
 package model
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -22,26 +24,19 @@ func funnelTrace(id, session, step, from string, at time.Time) Trace {
 	}
 }
 
-// TestFunnel records the graph a funnel returns.
-func TestFunnel(t *testing.T) {
-	if got := (Funnel{}).Sessions; got != 0 {
-		t.Fatalf("an empty funnel records %d sessions", got)
+// TestFunnelEdgeJSONNames keeps the edge durations on the API's _ns spelling.
+func TestFunnelEdgeJSONNames(t *testing.T) {
+	data, err := json.Marshal(FunnelEdge{
+		From: "article:read", To: "user:login",
+		AverageDuration: time.Second, MedianDuration: 2 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
 	}
-}
-
-// TestFunnelNode records the shape of one step.
-func TestFunnelNode(t *testing.T) {
-	node := FunnelNode{Name: "article:read", Count: 2, Sessions: 1}
-	if node.Name != "article:read" || node.Count != 2 || node.Sessions != 1 {
-		t.Fatalf("unexpected node: %+v", node)
-	}
-}
-
-// TestFunnelEdge records the shape of one transition.
-func TestFunnelEdge(t *testing.T) {
-	edge := FunnelEdge{From: "article:read", To: "user:login", Count: 1, Sessions: 1}
-	if edge.From != "article:read" || edge.To != "user:login" {
-		t.Fatalf("unexpected edge: %+v", edge)
+	for _, want := range []string{`"average_duration_ns":1000000000`, `"median_duration_ns":2000000000`} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("JSON is missing %s: %s", want, data)
+		}
 	}
 }
 
@@ -240,17 +235,51 @@ func TestBuildFunnelSameMillisecond(t *testing.T) {
 	}
 }
 
-// TestBuildFunnelExplicitFromUnseen keeps the edge but drops the phantom node.
+// TestBuildFunnelExplicitFromUnseen drops an edge whose predecessor was never
+// recorded, so the JSON, table and DAG all carry the same transitions.
 func TestBuildFunnelExplicitFromUnseen(t *testing.T) {
 	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
 	trace := funnelTrace("t1", "session-a", "user:login", "landing", start)
 
 	funnel := BuildFunnel([]Trace{trace})
-	if len(funnel.Edges) != 1 || funnel.Edges[0].From != "landing" {
-		t.Fatalf("unexpected edges: %+v", funnel.Edges)
+	if len(funnel.Edges) != 0 {
+		t.Fatalf("a phantom edge appeared: %+v", funnel.Edges)
 	}
 	if len(funnel.Steps) != 1 || funnel.Steps[0].Name != "user:login" {
-		t.Fatalf("a phantom step appeared: %+v", funnel.Steps)
+		t.Fatalf("unexpected steps: %+v", funnel.Steps)
+	}
+}
+
+// TestBuildFunnelMultipleEventSpans reads every KindEvent span in order.
+func TestBuildFunnelMultipleEventSpans(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	trace := Trace{
+		ID:        "t1",
+		TraceID:   "session-a",
+		SessionID: "session-a",
+		StartedAt: start,
+		Spans: Spans{
+			&Span{Kind: KindEvent, StartedAt: start, Attributes: Attributes{AttrFunnelStep: "article:read"}},
+			&Span{Kind: KindEvent, StartedAt: start.Add(time.Second), Attributes: Attributes{AttrFunnelStep: "user:login"}},
+		},
+	}
+
+	funnel := BuildFunnel([]Trace{trace})
+	if len(funnel.Steps) != 2 || len(funnel.Edges) != 1 {
+		t.Fatalf("unexpected graph: %+v", funnel)
+	}
+	if edge := funnel.Edges[0]; edge.From != "article:read" || edge.To != "user:login" {
+		t.Fatalf("unexpected edge: %+v", edge)
+	}
+}
+
+// TestBuildFunnelSkipsOverlongStep ignores a step past the name limit.
+func TestBuildFunnelSkipsOverlongStep(t *testing.T) {
+	start := time.Date(2026, 8, 15, 12, 0, 0, 0, time.UTC)
+	trace := funnelTrace("t1", "session-a", strings.Repeat("x", maxTransactionName+1), "", start)
+
+	if funnel := BuildFunnel([]Trace{trace}); len(funnel.Steps) != 0 || len(funnel.Edges) != 0 {
+		t.Fatalf("an overlong step appeared: %+v", funnel)
 	}
 }
 

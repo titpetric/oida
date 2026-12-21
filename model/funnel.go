@@ -17,6 +17,7 @@ const (
 )
 
 // Funnel is the graph of the steps one window of traces recorded.
+// Session is set by Funnels and empty on an aggregate graph from BuildFunnel.
 type Funnel struct {
 	Session  string       `json:"session,omitempty"`
 	Sessions uint64       `json:"sessions"`
@@ -34,14 +35,15 @@ type FunnelNode struct {
 	Sessions uint64 `json:"sessions"`
 }
 
-// FunnelEdge records an ordered transition between two steps.
+// FunnelEdge records an ordered transition between two steps. Durations are
+// the average and median time from the predecessor to this step.
 type FunnelEdge struct {
 	From            string        `json:"from"`
 	To              string        `json:"to"`
 	Count           uint64        `json:"count"`
 	Sessions        uint64        `json:"sessions"`
-	AverageDuration time.Duration `json:"average_transition_ns"`
-	MedianDuration  time.Duration `json:"median_transition_ns"`
+	AverageDuration time.Duration `json:"average_duration_ns"`
+	MedianDuration  time.Duration `json:"median_duration_ns"`
 }
 
 // BuildFunnel returns the aggregate funnel graph of the traces.
@@ -92,10 +94,11 @@ type funnelStep struct {
 // funnelSteps groups the steps the traces recorded by session.
 func funnelSteps(traces []Trace) map[string][]funnelStep {
 	sessions := make(map[string][]funnelStep, len(traces))
+	seq := 0
 	for i := range traces {
 		trace := &traces[i]
-		step, ok := funnelStepOf(trace)
-		if !ok {
+		steps := funnelStepsOf(trace)
+		if len(steps) == 0 {
 			continue
 		}
 		session := trace.SessionID
@@ -105,36 +108,20 @@ func funnelSteps(traces []Trace) map[string][]funnelStep {
 		if session == "" {
 			continue
 		}
-		step.seq = i
-		sessions[session] = append(sessions[session], step)
+		for j := range steps {
+			steps[j].seq = seq
+			seq++
+			sessions[session] = append(sessions[session], steps[j])
+		}
 	}
 	return sessions
 }
 
-// funnelStepOf reads the step a trace recorded from an attribute or event span.
-func funnelStepOf(trace *Trace) (funnelStep, bool) {
-	name := funnelAttribute(trace.Attributes, AttrFunnelStep)
-	from := funnelAttribute(trace.Attributes, AttrFunnelFrom)
-	at := trace.StartedAt
-	if name == "" {
-		for _, span := range trace.Spans {
-			if span == nil || span.Kind != KindEvent {
-				continue
-			}
-			if value := funnelAttribute(span.Attributes, AttrFunnelStep); value != "" {
-				name = value
-				if from == "" {
-					from = funnelAttribute(span.Attributes, AttrFunnelFrom)
-				}
-				at = span.StartedAt
-				break
-			}
-		}
-	}
-	if name == "" {
-		return funnelStep{}, false
-	}
-
+// funnelStepsOf reads the steps a trace recorded: every KindEvent span in
+// order, or the trace's own funnel.step attribute for browser transactions.
+// A trace carrying event spans does not also add its trace attribute, so a
+// client event root span is not counted twice.
+func funnelStepsOf(trace *Trace) []funnelStep {
 	host := TraceHost(trace)
 	route := ""
 	if trace.HTTP != nil {
@@ -143,16 +130,51 @@ func funnelStepOf(trace *Trace) (funnelStep, bool) {
 			route = trace.HTTP.URI
 		}
 	}
-	return funnelStep{name: name, from: from, at: at, host: host, route: route}, true
+
+	var steps []funnelStep
+	for _, span := range trace.Spans {
+		if span == nil || span.Kind != KindEvent {
+			continue
+		}
+		name := funnelAttribute(span.Attributes, AttrFunnelStep)
+		if name == "" {
+			continue
+		}
+		steps = append(steps, funnelStep{
+			name:  name,
+			from:  funnelAttribute(span.Attributes, AttrFunnelFrom),
+			at:    span.StartedAt,
+			host:  host,
+			route: route,
+		})
+	}
+	if len(steps) > 0 {
+		return steps
+	}
+	if name := funnelAttribute(trace.Attributes, AttrFunnelStep); name != "" {
+		return []funnelStep{{
+			name:  name,
+			from:  funnelAttribute(trace.Attributes, AttrFunnelFrom),
+			at:    trace.StartedAt,
+			host:  host,
+			route: route,
+		}}
+	}
+	return nil
 }
 
-// funnelAttribute returns a trimmed string attribute, empty for other values.
+// funnelAttribute returns a trimmed string attribute within the transaction
+// name limit, empty for other values or an overlong step.
 func funnelAttribute(attributes Attributes, key string) string {
 	value, ok := attributes[key].(string)
 	if !ok {
 		return ""
 	}
-	return strings.TrimSpace(value)
+	value = strings.TrimSpace(value)
+	if len(value) > maxTransactionName {
+		return ""
+	}
+	return value
 }
 
 // funnelNode accumulates one step across sessions.
@@ -233,9 +255,6 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 				from = previous
 			}
 			if from != "" && from != step.name {
-				if _, ok := nodes[from]; !ok {
-					nodes[from] = newFunnelNode()
-				}
 				key := funnelKey{from: from, to: step.name}
 				edge := edges[key]
 				if edge == nil {
@@ -256,11 +275,6 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 
 	funnel.Steps = make([]FunnelNode, 0, len(nodes))
 	for name, node := range nodes {
-		// A predecessor named only by funnel.from has no visit of its own; the
-		// edge still draws, but a zero step in the table reads as a lost one.
-		if node.count == 0 {
-			continue
-		}
 		funnel.Steps = append(funnel.Steps, FunnelNode{
 			Name:     name,
 			Host:     topKey(node.hosts),
@@ -278,6 +292,11 @@ func buildFunnel(sessions map[string][]funnelStep) Funnel {
 
 	funnel.Edges = make([]FunnelEdge, 0, len(edges))
 	for key, edge := range edges {
+		// A funnel.from naming a step the window never recorded has no node
+		// to draw from; dropping the edge keeps nodes, edges and the DAG equal.
+		if nodes[key.from] == nil {
+			continue
+		}
 		var total time.Duration
 		for _, duration := range edge.durations {
 			total += duration

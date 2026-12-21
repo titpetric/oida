@@ -135,7 +135,7 @@ if err := store.Save(ctx, u); err != nil {
 
 When the context has no trace, these functions return nil spans, return the request unchanged, and record nothing. Span and trace methods are nil-safe.
 
-`Event` records a funnel step on the trace in `ctx`: a `KindEvent` span named for the step, with `funnel.step` and the optional `funnel.from`. It ends the span. Without a trace or a name it does nothing and returns nil.
+`Event` records a funnel step on the trace in `ctx`: a `KindEvent` span named for the step, with `funnel.step` and the optional `funnel.from`. It ends the span. Each call adds its own step; a call with no trace, an empty or overlong name, or a trace already finished or at its span limit records nothing and returns nil.
 
 ```go
 oida.Event(ctx, "user:login", "article:read")

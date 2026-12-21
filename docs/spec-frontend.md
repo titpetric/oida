@@ -69,7 +69,7 @@ The same readings are drawn as a memory graph after the span and log disclosures
 
 The funnel view groups the funnel steps of the retained sessions and draws the transitions as a DAG. Each step shows its count, its unique sessions, and the host and route where it most often ran. Each transition shows its count, its unique sessions, and the average and median time between the two steps. The `?host=` filter narrows the graph to one domain and follows its step links, and `?format=json` or `?format=text` answers the same graph for a tool or a terminal.
 
-A step is recorded with `funnel.step` on a trace or on a `KindEvent` span. The browser library takes one from `data-oida-event` or the `oida-event` meta tag; a handler records one with `oida.Event`. An empty graph names both.
+A step is recorded with `funnel.step` on a trace or on every `KindEvent` span. The browser library takes one from `data-oida-event` or the `oida-event` meta tag; a handler records one with `oida.Event`. An empty graph names both.
 
 ## Statistics
 

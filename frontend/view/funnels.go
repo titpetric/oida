@@ -11,9 +11,6 @@ import (
 	"github.com/titpetric/oida/model"
 )
 
-// ViewFunnels is the funnel DAG page.
-const ViewFunnels View = "funnels"
-
 // FunnelsURL links the funnel DAG, narrowed to the active host.
 func (p Page) FunnelsURL() string {
 	path := p.Path + "/funnels"
@@ -21,26 +18,6 @@ func (p Page) FunnelsURL() string {
 		return path
 	}
 	return path + "?" + url.Values{"host": {p.Host}}.Encode()
-}
-
-// currentPage returns the aria-current value of a navigation link.
-func currentPage(active bool) string {
-	if active {
-		return "page"
-	}
-	return ""
-}
-
-// sortAria returns the aria-sort value of a sortable column header.
-func sortAria(active, ascending bool) string {
-	switch {
-	case !active:
-		return "none"
-	case ascending:
-		return "ascending"
-	default:
-		return "descending"
-	}
 }
 
 // FunnelNodeBox is one node of the drawn graph.
@@ -75,11 +52,23 @@ const (
 	funnelColumnGap  = 56
 	funnelRowGap     = 14
 	funnelMargin     = 12
+	funnelBackPad    = 32
 )
 
-// NewFunnelGraph places the funnel steps in columns by longest path.
+// NewFunnelGraph places the funnel steps in columns by longest path. A
+// transition back to a column at or before its source arcs above the nodes
+// so it stays visible without crossing the boxes.
 func NewFunnelGraph(funnel model.Funnel) FunnelGraph {
 	depths := funnelDepths(funnel)
+	topPad := 0.0
+	for _, edge := range funnel.Edges {
+		fromDepth, fromOK := depths[edge.From]
+		toDepth, toOK := depths[edge.To]
+		if fromOK && toOK && edge.From != edge.To && toDepth <= fromDepth {
+			topPad = funnelBackPad
+			break
+		}
+	}
 	columns := make(map[int][]model.FunnelNode, len(depths))
 	last := 0
 	for _, node := range funnel.Steps {
@@ -109,7 +98,7 @@ func NewFunnelGraph(funnel model.Funnel) FunnelGraph {
 			box := FunnelNodeBox{
 				Node:    node,
 				X:       funnelMargin + float64(column)*(funnelNodeWidth+funnelColumnGap),
-				Y:       funnelMargin + float64(row)*(funnelNodeHeight+funnelRowGap),
+				Y:       topPad + funnelMargin + float64(row)*(funnelNodeHeight+funnelRowGap),
 				Width:   funnelNodeWidth,
 				Height:  funnelNodeHeight,
 				Caption: plural(int(node.Count), "visit") + ", " + plural(int(node.Sessions), "session"),
@@ -121,7 +110,7 @@ func NewFunnelGraph(funnel model.Funnel) FunnelGraph {
 	}
 	if rows > 0 {
 		graph.Width = funnelMargin*2 + float64(last+1)*funnelNodeWidth + float64(last)*funnelColumnGap
-		graph.Height = funnelMargin*2 + float64(rows)*funnelNodeHeight + float64(rows-1)*funnelRowGap
+		graph.Height = topPad + funnelMargin*2 + float64(rows)*funnelNodeHeight + float64(rows-1)*funnelRowGap
 	}
 
 	var largest uint64
@@ -146,42 +135,108 @@ func NewFunnelGraph(funnel model.Funnel) FunnelGraph {
 		startY := from.Y + from.Height/2
 		endX := to.X
 		endY := to.Y + to.Height/2
-		middle := (startX + endX) / 2
+		var path string
+		if endX <= startX {
+			startX = from.X + from.Width/2
+			startY = from.Y
+			endX = to.X + to.Width/2
+			endY = to.Y
+			controlY := min(startY, endY) - 24
+			path = fmt.Sprintf("M%.0f %.0f C%.0f %.0f, %.0f %.0f, %.0f %.0f",
+				startX, startY, startX, controlY, endX, controlY, endX, endY)
+		} else {
+			middle := (startX + endX) / 2
+			path = fmt.Sprintf("M%.0f %.0f C%.0f %.0f, %.0f %.0f, %.0f %.0f",
+				startX, startY, middle, startY, middle, endY, endX, endY)
+		}
 		graph.Edges = append(graph.Edges, FunnelEdgePath{
-			Edge: edge,
-			Path: fmt.Sprintf("M%.0f %.0f C%.0f %.0f, %.0f %.0f, %.0f %.0f",
-				startX, startY, middle, startY, middle, endY, endX, endY),
+			Edge:   edge,
+			Path:   path,
 			Stroke: 1.5 + 3*float64(edge.Count)/float64(largest),
 		})
 	}
 	return graph
 }
 
-// funnelDepths returns the longest path into each node, zero on a cycle.
+// funnelDepths assigns each node a column by longest path in the acyclic
+// graph left after DFS back edges are removed. A cycle still places its first
+// step in column zero and the rest after it.
 func funnelDepths(funnel model.Funnel) map[string]int {
-	depth := make(map[string]int, len(funnel.Steps))
-	indegree := make(map[string]int, len(funnel.Steps))
+	known := make(map[string]struct{}, len(funnel.Steps))
+	order := make(map[string]int, len(funnel.Steps))
+	for i, node := range funnel.Steps {
+		known[node.Name] = struct{}{}
+		order[node.Name] = i
+	}
 	children := make(map[string][]string, len(funnel.Steps))
 	for _, edge := range funnel.Edges {
-		indegree[edge.To]++
+		if edge.From == edge.To {
+			continue
+		}
+		if _, ok := known[edge.From]; !ok {
+			continue
+		}
+		if _, ok := known[edge.To]; !ok {
+			continue
+		}
 		children[edge.From] = append(children[edge.From], edge.To)
 	}
+	for from := range children {
+		sort.SliceStable(children[from], func(i, j int) bool {
+			return order[children[from][i]] < order[children[from][j]]
+		})
+	}
 
+	state := make(map[string]int, len(funnel.Steps))
+	dag := make(map[string][]string, len(funnel.Steps))
+	addDAG := func(from, to string) {
+		for _, seen := range dag[from] {
+			if seen == to {
+				return
+			}
+		}
+		dag[from] = append(dag[from], to)
+	}
+	var visit func(name string)
+	visit = func(name string) {
+		state[name] = 1
+		for _, child := range children[name] {
+			if state[child] == 1 {
+				continue
+			}
+			addDAG(name, child)
+			if state[child] == 0 {
+				visit(child)
+			}
+		}
+		state[name] = 2
+	}
+	for _, node := range funnel.Steps {
+		if state[node.Name] == 0 {
+			visit(node.Name)
+		}
+	}
+
+	indegree := make(map[string]int, len(funnel.Steps))
+	for _, node := range funnel.Steps {
+		indegree[node.Name] = 0
+	}
+	for _, out := range dag {
+		for _, child := range out {
+			indegree[child]++
+		}
+	}
+	depth := make(map[string]int, len(funnel.Steps))
 	queue := make([]string, 0, len(funnel.Steps))
 	for _, node := range funnel.Steps {
 		if indegree[node.Name] == 0 {
 			queue = append(queue, node.Name)
 		}
 	}
-	seen := make(map[string]struct{}, len(funnel.Steps))
 	for len(queue) > 0 {
 		name := queue[0]
 		queue = queue[1:]
-		if _, ok := seen[name]; ok {
-			continue
-		}
-		seen[name] = struct{}{}
-		for _, child := range children[name] {
+		for _, child := range dag[name] {
 			if depth[child] < depth[name]+1 {
 				depth[child] = depth[name] + 1
 			}
@@ -191,20 +246,9 @@ func funnelDepths(funnel model.Funnel) map[string]int {
 			}
 		}
 	}
-
-	// Nodes the walk never reached sit on or below a cycle. Place them past
-	// every reached node so a repeated step does not flatten the whole graph
-	// back into the first column.
-	if len(seen) > 0 {
-		fallback := 0
-		for name := range seen {
-			fallback = max(fallback, depth[name])
-		}
-		fallback++
-		for _, node := range funnel.Steps {
-			if _, ok := seen[node.Name]; !ok && depth[node.Name] < fallback {
-				depth[node.Name] = fallback
-			}
+	for _, node := range funnel.Steps {
+		if _, ok := depth[node.Name]; !ok {
+			depth[node.Name] = 0
 		}
 	}
 	return depth

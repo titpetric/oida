@@ -28,32 +28,31 @@ const (
 	AttrFunnelFrom = model.AttrFunnelFrom
 )
 
-// Event records a funnel step on the trace in ctx.
+// maxEventName matches the transaction name limit, so a funnel step cannot
+// carry an unbounded value into the retained window or the graph.
+const maxEventName = 256
+
+// Event records a funnel step as a KindEvent span on the trace in ctx. Each
+// call adds a step; a finished trace or a span over the trace limit records
+// nothing and returns nil.
 func Event(ctx context.Context, name string, from ...string) *Span {
 	trace := TraceFromContext(ctx)
 	if trace == nil {
 		return nil
 	}
 	name = strings.TrimSpace(name)
-	if name == "" {
+	if name == "" || len(name) > maxEventName {
 		return nil
 	}
 
 	ctx, span := trace.StartSpan(ctx, name, KindEvent)
-	span.SetAttribute(AttrFunnelStep, name)
-	predecessor := ""
-	if len(from) > 0 {
-		predecessor = strings.TrimSpace(from[0])
-		if predecessor != "" {
-			span.SetAttribute(AttrFunnelFrom, predecessor)
-		}
+	if span == nil {
+		return nil
 	}
-	// Mirror the step and its predecessor onto the trace only the first time:
-	// a later step in the same trace must not restate the first one's origin.
-	if _, ok := trace.Attribute(AttrFunnelStep); !ok {
-		trace.SetAttribute(AttrFunnelStep, name)
-		if predecessor != "" {
-			trace.SetAttribute(AttrFunnelFrom, predecessor)
+	span.SetAttribute(AttrFunnelStep, name)
+	if len(from) > 0 {
+		if predecessor := strings.TrimSpace(from[0]); predecessor != "" && len(predecessor) <= maxEventName {
+			span.SetAttribute(AttrFunnelFrom, predecessor)
 		}
 	}
 	span.End()
