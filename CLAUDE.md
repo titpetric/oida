@@ -66,13 +66,16 @@ Target another instance with `OIDA_BASE` and `OIDA_PATH`.
 ## Pipeline
 
 `atkins` runs everything: `go mod tidy`, `templ generate`, formatting,
-`go:test`, `go:build`, `examples`, `docs:api`, `gen`, `docker:build`.
-Individual steps: `atkins templ`, `atkins templ:verify`, `atkins go:test`,
-`atkins examples`, `atkins gen`, `atkins docker:build`.
+`gotestsum ./...`, the JavaScript suite, `go build ./...`, `examples`,
+`docs:api`, `docs:coverage`, `gen`, `docker:build`. Individual steps:
+`atkins templ`, `atkins templ:verify`, `atkins examples`, `atkins gen`,
+`atkins docker:build`, `atkins deploy`.
 
 `examples` builds the wiring programs under `testdata/examples` against this
 checkout, which is what keeps the documented wiring honest. `docs:api` and
 `gen` regenerate `docs/api.md` and the diagrams under `docs/assets`.
+`atkins deploy` publishes the README, the docs and the gitignored
+`screenshots/` folder to <https://cdn.si/titpetric/oida/>.
 
 **The service only ever runs under docker compose.** Never `go run ./cmd/oida`,
 never a stray binary on another port, never `pkill`. One loop, always:

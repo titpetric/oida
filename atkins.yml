@@ -3,10 +3,9 @@ tasks:
     cmds:
       - go mod tidy
       - task: templ
-      - task: go:fmt
-      - task: go:test
+      - gotestsum ./...
       - task: js:test
-      - task: go:build
+      - go build ./...
       - task: examples
       - task: docs:api
       - task: docs:coverage
@@ -38,12 +37,32 @@ tasks:
       - go -C testdata/examples vet ./...
 
   js:test:
-    desc: "Run the browser library against a stub of the DOM"
+    desc: "Build the browser library and run it against a stub of the DOM"
     passthru: true
     cmds:
-      # node alone, no package.json and no dependencies, the way
-      # scripts/shot.js runs.
-      - node scripts/jstest.js
+      # tsc builds src into dist; node:test runs the suite with the dev
+      # dependencies the lockfile pins.
+      - npm ci
+      - npm test
+
+  docker:build:
+    desc: "Build the demo binary and its image"
+    passthru: true
+    cmds:
+      - mkdir -p bin
+      - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/oida-linux-amd64 ./cmd/oida
+      - docker build -f docker/Dockerfile -t titpetric/oida:latest .
+
+  deploy:
+    desc: "Deploy the README, docs and screenshots to cdn.si"
+    vars:
+      stage: $(mktemp -d)
+    passthru: true
+    cmds:
+      # Screenshots stay out of git; the deploy still publishes them.
+      - mkdir -p ./screenshots
+      - rsync -a ./README.md ./docs ./screenshots ${{stage}}/
+      - rsync -aiP -e 'ssh -p 8022' ${{stage}}/ titpetric@cdn.si:/oida/
 
   lint:
     passthru: true
@@ -55,7 +74,7 @@ tasks:
     passthru: true
     cmds:
       - splint docs . > docs/api.md
-      - task: mdox:fmt
+      - splint fix --markdown ./...
 
   docs:coverage:
     desc: "Generate the coverage report into docs/testing-coverage.md"
@@ -64,7 +83,7 @@ tasks:
       - defer: rm -f pkg.cov
       - go test -count=1 -cover -coverpkg=./... -coverprofile=pkg.cov ./...
       - splint coverage --append-coverage=pkg.cov --template docs/testing-coverage.md.tpl ./... > docs/testing-coverage.md
-      - task: mdox:fmt
+      - splint fix --markdown ./...
 
   gen:architecture:
     aliases: [gen]

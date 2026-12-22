@@ -73,7 +73,9 @@ templ liveSection(page Page) {
 							@traceLink(trace, page)
 						</td>
 						<td class="num" title={ trace.StartedAt.Format("2006-01-02 15:04:05.000") }>{ page.Age(trace.StartedAt) }</td>
-						<td class="name" title={ trace.Name }>{ trace.Name }</td>
+						<td class="name" title={ trace.Name }>
+							<a href={ templ.SafeURL(page.TraceURL(trace.ID)) }>{ trace.Name }</a>
+						</td>
 						<td class="num">{ preciseText(trace.Duration) }</td>
 						<td class="flex c-medium">
 							<div class="bar plot" title={ shapeTitle(trace) }>

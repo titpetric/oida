@@ -1,0 +1,13 @@
+{
+  "name": "oida",
+  "private": true,
+  "description": "Browser library build and tests",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test frontend/view/.test-dist/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

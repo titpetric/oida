@@ -23,6 +23,13 @@ const (
 	ViewStats  View = "stats"
 	ViewDetail View = "detail"
 
+	// ViewFunnels is the funnel DAG page.
+	ViewFunnels View = "funnels"
+
+	// ViewNotFound is a missing page, rendered with the navigation back to
+	// the dashboard.
+	ViewNotFound View = "notfound"
+
 	// ViewLogin is the sign in screen, rendered when authentication is
 	// configured and the request carries no valid session or bearer token. It
 	// draws none of the recorded data.

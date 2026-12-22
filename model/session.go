@@ -1,6 +1,8 @@
 package model
 
-import "strings"
+import (
+	"strings"
+)
 
 // SessionStateKey is the tracestate member a session travels in: the member
 // value is the session ULID. A browser puts it on every call it makes, so a

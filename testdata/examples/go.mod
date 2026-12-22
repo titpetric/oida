@@ -9,8 +9,8 @@ require (
 )
 
 require (
-	github.com/a-h/templ v0.3.1100 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
+	github.com/a-h/templ v0.3.1118 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
 )
 
 replace github.com/titpetric/oida => ../..

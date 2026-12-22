@@ -20,7 +20,9 @@ templ selectField(field SelectField) {
 			>
 				<span class="select-value">{ field.Selected() }</span>
 			</button>
-			<input type="hidden" name={ field.Name } value={ field.Value }/>
+			// Disabled until the script runs: with scripting off the hidden
+			// field would submit a stale value beside the native select.
+			<input type="hidden" name={ field.Name } value={ field.Value } disabled/>
 			<ul class="select-menu" role="listbox" aria-label={ field.Label } hidden>
 				for _, option := range field.Options {
 					<li

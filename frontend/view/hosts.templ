@@ -32,8 +32,10 @@ templ hosts(page Page) {
 							data-href={ page.HostURL(host.Host) }
 						>
 							<td class="flex name" title={ host.Host }>
-								<i class={ hostDot(host) } title={ hostHealth(host) }></i>
-								{ host.Host }
+								<a href={ templ.SafeURL(page.HostURL(host.Host)) }>
+									<i class={ hostDot(host) } title={ hostHealth(host) }></i>
+									{ host.Host }
+								</a>
 							</td>
 							<td class="num">{ strconv.FormatUint(host.Requests, 10) }</td>
 							<td class="num c-medium">{ strconv.FormatUint(host.Traces, 10) }</td>
